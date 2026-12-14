@@ -1,0 +1,380 @@
+openapi: 3.1.0
+info:
+  title: Auboo API
+  version: 0.1.0
+  description: |
+    REST API of the Auboo service, used by every Player: the Web Player, Apps and Devices
+    (ADR 0001). Terms follow CONTEXT.md.
+
+    Milestone 1 covers browsing, streaming and downloading. Routes need no credentials yet;
+    `bearerAuth` is reserved for Listener sessions and Paired Player tokens (ADR 0003), which
+    will be added without changing these paths.
+
+    In milestone 1, each top-level folder of the mounted library directory is one Library.
+servers:
+  - url: /api/v1
+security:
+  - {}
+  - bearerAuth: []
+tags:
+  - name: service
+  - name: library
+  - name: listening
+
+paths:
+  /health:
+    get:
+      tags: [service]
+      summary: Check that the service is running
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service is up
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, version]
+                properties:
+                  status: { type: string, const: ok }
+                  version: { type: string, examples: ['0.1.0'] }
+
+  /libraries:
+    get:
+      tags: [library]
+      summary: List the Libraries the caller can see
+      operationId: listLibraries
+      responses:
+        '200':
+          description: Libraries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [libraries]
+                properties:
+                  libraries:
+                    type: array
+                    items: { $ref: '#/components/schemas/Library' }
+
+  /libraries/{libraryId}/audiobooks:
+    get:
+      tags: [library]
+      summary: List or search the Audiobooks in a Library
+      operationId: listAudiobooks
+      parameters:
+        - $ref: '#/components/parameters/libraryId'
+        - name: q
+          in: query
+          description: Free-text search over title, Authors, narrators and Series.
+          schema: { type: string }
+        - name: seriesId
+          in: query
+          schema: { type: string }
+        - name: author
+          in: query
+          description: Exact Author name.
+          schema: { type: string }
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/cursor'
+      responses:
+        '200':
+          description: One page of Audiobooks, sorted by Series position, then title
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [audiobooks]
+                properties:
+                  audiobooks:
+                    type: array
+                    items: { $ref: '#/components/schemas/AudiobookSummary' }
+                  nextCursor:
+                    type: [string, 'null']
+                    description: Pass as `cursor` to get the next page; null on the last page.
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /libraries/{libraryId}/series:
+    get:
+      tags: [library]
+      summary: List the Series in a Library
+      operationId: listSeries
+      parameters:
+        - $ref: '#/components/parameters/libraryId'
+      responses:
+        '200':
+          description: Series
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [series]
+                properties:
+                  series:
+                    type: array
+                    items: { $ref: '#/components/schemas/Series' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /libraries/{libraryId}/scan:
+    post:
+      tags: [library]
+      summary: Start a Scan of the Library Folder
+      description: Returns at once; the Scan runs in the background. Admin-only once accounts exist.
+      operationId: startScan
+      parameters:
+        - $ref: '#/components/parameters/libraryId'
+      responses:
+        '202': { description: Scan started or already running }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /audiobooks/{audiobookId}:
+    get:
+      tags: [library]
+      summary: Get one Audiobook with its Tracks and Chapters
+      operationId: getAudiobook
+      parameters:
+        - $ref: '#/components/parameters/audiobookId'
+      responses:
+        '200':
+          description: The Audiobook
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Audiobook' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /audiobooks/{audiobookId}/cover:
+    get:
+      tags: [library]
+      summary: Get the Cover image
+      operationId: getCover
+      parameters:
+        - $ref: '#/components/parameters/audiobookId'
+        - name: size
+          in: query
+          description: Longest side in pixels. Small values suit e-paper Devices.
+          schema: { type: integer, minimum: 32, maximum: 2048 }
+      responses:
+        '200':
+          description: Cover image
+          content:
+            image/jpeg: {}
+            image/png: {}
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /audiobooks/{audiobookId}/tracks/{trackIndex}/stream:
+    get:
+      tags: [listening]
+      summary: Stream one Track
+      description: |
+        With `format=original` the file is sent as stored and supports HTTP Range requests, so
+        Players can seek. With another format the service transcodes on the fly; seeking then
+        uses the `start` parameter instead of Range.
+      operationId: streamTrack
+      parameters:
+        - $ref: '#/components/parameters/audiobookId'
+        - $ref: '#/components/parameters/trackIndex'
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [original, aac, mp3]
+            default: original
+        - name: bitrate
+          in: query
+          description: Target kbit/s when transcoding.
+          schema: { type: integer, enum: [32, 64, 96, 128], default: 64 }
+        - name: start
+          in: query
+          description: Position in seconds to start from when transcoding.
+          schema: { type: number, minimum: 0, default: 0 }
+        - name: Range
+          in: header
+          schema: { type: string, examples: ['bytes=0-'] }
+      responses:
+        '200': { $ref: '#/components/responses/Audio' }
+        '206': { $ref: '#/components/responses/Audio' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '416': { description: Requested range not satisfiable }
+
+  /audiobooks/{audiobookId}/tracks/{trackIndex}/download:
+    get:
+      tags: [listening]
+      summary: Download one Track as stored
+      operationId: downloadTrack
+      parameters:
+        - $ref: '#/components/parameters/audiobookId'
+        - $ref: '#/components/parameters/trackIndex'
+      responses:
+        '200':
+          description: The original file, with Content-Disposition attachment
+          content:
+            application/octet-stream: {}
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /audiobooks/{audiobookId}/download:
+    get:
+      tags: [listening]
+      summary: Download a whole Audiobook
+      description: Single-Track Audiobooks are sent as the file itself; others as a zip of all Tracks and the Cover.
+      operationId: downloadAudiobook
+      parameters:
+        - $ref: '#/components/parameters/audiobookId'
+      responses:
+        '200':
+          description: The file or zip, with Content-Disposition attachment
+          content:
+            application/zip: {}
+            application/octet-stream: {}
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Reserved. A Listener session or a Paired Player's own token (ADR 0003).
+
+  parameters:
+    libraryId:
+      name: libraryId
+      in: path
+      required: true
+      schema: { type: string }
+    audiobookId:
+      name: audiobookId
+      in: path
+      required: true
+      schema: { type: string }
+    trackIndex:
+      name: trackIndex
+      in: path
+      required: true
+      description: Zero-based position of the Track in the Audiobook.
+      schema: { type: integer, minimum: 0 }
+    limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+
+  responses:
+    NotFound:
+      description: No such item, or the caller has no Library Access to it
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorBody' }
+    Audio:
+      description: Audio data
+      headers:
+        Accept-Ranges: { schema: { type: string } }
+        Content-Range: { schema: { type: string } }
+      content:
+        audio/*: {}
+
+  schemas:
+    ErrorBody:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, examples: [not_found] }
+            message: { type: string }
+
+    Library:
+      type: object
+      required: [id, name, audiobookCount, scanning]
+      properties:
+        id: { type: string }
+        name: { type: string, examples: [Fiction] }
+        audiobookCount: { type: integer }
+        scanning: { type: boolean }
+        lastScanAt: { type: [string, 'null'], format: date-time }
+
+    SeriesRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string, examples: [Discworld] }
+        position:
+          type: [number, 'null']
+          description: Place in the Series, such as 3 or 2.5; null when unknown.
+
+    Series:
+      type: object
+      required: [id, name, audiobookCount]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        audiobookCount: { type: integer }
+
+    AudiobookSummary:
+      type: object
+      required: [id, libraryId, title, authors, durationSeconds, hasCover]
+      properties:
+        id: { type: string }
+        libraryId: { type: string }
+        title: { type: string }
+        authors:
+          type: array
+          items: { type: string }
+        narrators:
+          type: array
+          items: { type: string }
+        series:
+          oneOf:
+            - $ref: '#/components/schemas/SeriesRef'
+            - type: 'null'
+        durationSeconds: { type: number }
+        hasCover: { type: boolean }
+
+    Audiobook:
+      allOf:
+        - $ref: '#/components/schemas/AudiobookSummary'
+        - type: object
+          required: [tracks, chapters, sizeBytes]
+          properties:
+            description: { type: [string, 'null'] }
+            year: { type: [integer, 'null'] }
+            sizeBytes: { type: integer }
+            tracks:
+              type: array
+              items: { $ref: '#/components/schemas/Track' }
+            chapters:
+              type: array
+              description: In play order. When a file has no chapter marks, each Track is one Chapter.
+              items: { $ref: '#/components/schemas/Chapter' }
+
+    Track:
+      type: object
+      required: [index, fileName, durationSeconds, sizeBytes, mimeType, browserPlayable]
+      properties:
+        index: { type: integer }
+        fileName: { type: string, examples: [01 - Opening.mp3] }
+        discFolder:
+          type: [string, 'null']
+          description: Name of the Disc Folder holding this Track, if any.
+        durationSeconds: { type: number }
+        sizeBytes: { type: integer }
+        mimeType: { type: string, examples: [audio/mpeg, audio/mp4] }
+        browserPlayable:
+          type: boolean
+          description: True when common browsers can play the original; otherwise stream with format=aac.
+
+    Chapter:
+      type: object
+      required: [index, title, trackIndex, startSeconds, durationSeconds]
+      properties:
+        index: { type: integer }
+        title: { type: string }
+        trackIndex: { type: integer }
+        startSeconds:
+          type: number
+          description: Offset within the Track where the Chapter begins.
+        durationSeconds: { type: number }
