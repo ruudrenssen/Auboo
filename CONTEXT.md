@@ -13,11 +13,15 @@ The folder on the host that a Library is built from. It is the source of truth: 
 _Avoid_: Media folder, root, share
 
 **Audiobook**:
-One listenable work, such as a single novel, made of one or more Tracks. A folder of audio files is one Audiobook, including any disc or part sub-folders inside it; a single audio file such as an M4B is one too.
+One listenable work, such as a single novel, made of one or more Tracks. A folder of audio files is one Audiobook, including any Disc Folders inside it; a single audio file such as an M4B is one too.
 _Avoid_: Book (in code and docs; fine in conversation), title, item, album
 
+**Disc Folder**:
+A sub-folder inside an Audiobook named like a disc or part, such as "Disc 1", "CD 2" or "Part 3". It holds some of that Audiobook's Tracks and is never an Audiobook of its own.
+_Avoid_: Volume, sub-book
+
 **Series**:
-An ordered group of Audiobooks that belong together, where each Audiobook has a position, such as Discworld #3.
+An ordered group of Audiobooks that belong together, where each Audiobook has a position, such as Discworld #3. A folder whose sub-folders are Audiobooks (not Disc Folders) is a Series; otherwise a Series comes from the Audiobook's tags.
 _Avoid_: Collection, saga, cycle
 
 **Author**:
