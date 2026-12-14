@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 # Separate service and web player, joined by one REST API
 

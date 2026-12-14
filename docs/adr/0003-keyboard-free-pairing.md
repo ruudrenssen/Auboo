@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 # Apps and Devices pair with a code confirmed in the Web Player, never with a password
 

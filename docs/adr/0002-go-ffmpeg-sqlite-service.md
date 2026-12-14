@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 # Service in Go, with ffmpeg for audio and SQLite for the Library index
 
