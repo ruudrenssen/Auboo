@@ -1,20 +1,28 @@
 # Auboo
 
-Auboo is a self-hosted audiobook service on the home network. It turns a folder of audio files into a Library that Listeners can stream or download on any Player, from a browser to a small ESP device.
+Auboo is a self-hosted audiobook service on the home network. It turns folders of audio files into Libraries that Listeners can stream or download on any Player, from a browser to a small ESP Device.
 
 ## Library
 
 **Library**:
-The full collection of Audiobooks that the service knows about, built from the Library Folder.
+A named collection of Audiobooks built from one Library Folder. There can be several, and each Listener sees only the Libraries the Admin gave them access to.
 _Avoid_: Collection, catalog, media
 
 **Library Folder**:
-The folder on the host that holds the audio files. It is the source of truth: an Audiobook exists because its files are there.
+The folder on the host that a Library is built from. It is the source of truth: an Audiobook exists because its files are there.
 _Avoid_: Media folder, root, share
 
 **Audiobook**:
-One listenable work, such as a single novel, made of one or more Tracks. A sub-folder of audio files, or a single audio file such as an M4B, is one Audiobook.
+One listenable work, such as a single novel, made of one or more Tracks. A folder of audio files is one Audiobook, including any disc or part sub-folders inside it; a single audio file such as an M4B is one too.
 _Avoid_: Book (in code and docs; fine in conversation), title, item, album
+
+**Series**:
+An ordered group of Audiobooks that belong together, where each Audiobook has a position, such as Discworld #3.
+_Avoid_: Collection, saga, cycle
+
+**Author**:
+A person credited with writing an Audiobook. An Audiobook can have several Authors, and Authors are descriptive details, not a level of the Library.
+_Avoid_: Writer, artist, creator
 
 **Track**:
 One audio file that is part of an Audiobook, played in a fixed order.
@@ -43,21 +51,41 @@ Copying an Audiobook, or one Track, to a Player to listen without the service.
 _Avoid_: Export, save, offline copy
 
 **Player**:
-Anything a Listener uses to listen: the web player, a phone app, a PWA, or an ESP device.
-_Avoid_: Client, device (for the general idea), app
+Anything a Listener uses to listen: the Web Player, an App or a Device.
+_Avoid_: Client
+
+**Web Player**:
+The Player that runs in a browser, including when installed as a PWA.
+_Avoid_: Website, front end (in user-facing text)
+
+**App**:
+A Player that runs on a phone or tablet, for iOS or Android.
+_Avoid_: Mobile client, phone player
+
+**Device**:
+A dedicated piece of hardware that acts as a Player, such as an ESP-based e-paper reader.
+_Avoid_: Gadget, hardware player, board, Player (when an ESP Device is meant)
 
 ## People and access (after milestone 1)
 
 **Listener**:
-A person with an account on the service. Listeners are created in the web service.
+A person with an account on the service. Listeners are created in the Web Player.
 _Avoid_: User (in docs), account, member
 
+**Admin**:
+A Listener who manages Libraries, Listeners and Library Access.
+_Avoid_: Owner, superuser, root
+
+**Library Access**:
+The Admin's grant that lets a Listener see a Library.
+_Avoid_: Permission, share, subscription
+
 **Paired Player**:
-A Player that a Listener has linked to their account without typing a password on the Player. A Listener can see and remove their Paired Players.
+An App or Device that a Listener has linked to their account without typing a password on it. A Listener can see and remove their Paired Players.
 _Avoid_: Registered device, logged-in device
 
 **Pairing**:
-Linking a Player to a Listener by confirming a short code or QR code, shown on the Player, in the web service.
+Linking an App or Device to a Listener by confirming a short code or QR code, shown on it, in the Web Player.
 _Avoid_: Login, sign-in, registration
 
 **Unpairing**:
@@ -67,5 +95,5 @@ _Avoid_: Logout, revoke (in user-facing text)
 ## Acquisition (after milestone 1)
 
 **Playlist Import**:
-Turning a YouTube playlist, given by its URL, into an Audiobook in the Library Folder.
+Turning a YouTube playlist, given by its URL, into an Audiobook in a Library Folder.
 _Avoid_: YouTube download, rip, conversion
