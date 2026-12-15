@@ -1,0 +1,218 @@
+<script lang="ts">
+	import { goto, invalidateAll } from '$app/navigation';
+	import { listAudiobooks, startScan, type AudiobookSummary } from '#lib/api.ts';
+	import { length, people } from '#lib/format.ts';
+	import Cover from '#lib/components/Cover.svelte';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+
+	// More pages are appended to what the page load returned.
+	let extra = $state<AudiobookSummary[]>([]);
+	let cursor = $state<string | null>(null);
+	let loadingMore = $state(false);
+	let search = $state('');
+	let scanRequested = $state(false);
+
+	$effect.pre(() => {
+		extra = [];
+		cursor = data.page.nextCursor;
+		search = data.q;
+	});
+
+	const books = $derived([...data.page.audiobooks, ...extra]);
+	const activeSeries = $derived(data.series.find((s) => s.id === data.seriesId));
+
+	function setQuery(q: string, series = data.seriesId) {
+		const params = new URLSearchParams();
+		if (q) params.set('q', q);
+		if (series) params.set('series', series);
+		goto(`?${params}`, { reset: false, replace: true });
+	}
+
+	let timer: ReturnType<typeof setTimeout>;
+	function onSearch() {
+		clearTimeout(timer);
+		timer = setTimeout(() => setQuery(search.trim()), 250);
+	}
+
+	async function loadMore() {
+		if (!cursor) return;
+		loadingMore = true;
+		try {
+			const next = await listAudiobooks(data.library.id, { q: data.q, seriesId: data.seriesId, cursor, limit: 60 });
+			extra = [...extra, ...next.audiobooks];
+			cursor = next.nextCursor;
+		} finally {
+			loadingMore = false;
+		}
+	}
+
+	async function rescan() {
+		scanRequested = true;
+		await startScan(data.library.id);
+		setTimeout(() => {
+			scanRequested = false;
+			invalidateAll();
+		}, 3000);
+	}
+</script>
+
+<svelte:head><title>{data.library.name} · Auboo</title></svelte:head>
+
+{#if data.libraries.length > 1}
+	<nav class="tabs" aria-label="Libraries">
+		{#each data.libraries as lib (lib.id)}
+			<a href="/library/{lib.id}" aria-current={lib.id === data.library.id ? 'page' : undefined}>{lib.name}</a>
+		{/each}
+	</nav>
+{/if}
+
+<div class="toolbar">
+	<label class="search">
+		<span class="visually-hidden">Search</span>
+		<input
+			type="search"
+			placeholder="Search"
+			title="Search titles, Authors, narrators and Series"
+			bind:value={search}
+			oninput={onSearch}
+		/>
+	</label>
+	<button class="button" onclick={rescan} disabled={scanRequested || data.library.scanning}>
+		{scanRequested || data.library.scanning ? 'Scanning…' : 'Rescan'}
+	</button>
+</div>
+
+{#if data.series.length > 0}
+	<nav class="chips" aria-label="Series">
+		{#if activeSeries}
+			<button class="chip active" onclick={() => setQuery(data.q, '')}>✕ {activeSeries.name}</button>
+		{:else}
+			{#each data.series as s (s.id)}
+				<button class="chip" onclick={() => setQuery(data.q, s.id)}>{s.name} <span class="muted">{s.audiobookCount}</span></button>
+			{/each}
+		{/if}
+	</nav>
+{/if}
+
+{#if books.length === 0}
+	<p class="muted empty">
+		{#if data.q || data.seriesId}No Audiobooks match.
+		{:else if data.library.scanning}Scanning this Library…
+		{:else}This Library is empty.{/if}
+	</p>
+{:else}
+	<ul class="grid">
+		{#each books as b (b.id)}
+			<li>
+				<a href="/book/{b.id}">
+					<Cover id={b.id} title={b.title} hasCover={b.hasCover} />
+					<strong>{b.title}</strong>
+					<span class="muted">{people(b.authors)}</span>
+					<span class="muted small">
+						{[b.series && `${b.series.name}${b.series.position !== null ? ` #${b.series.position}` : ''}`, length(b.durationSeconds)]
+							.filter(Boolean)
+							.join(' · ')}
+					</span>
+				</a>
+			</li>
+		{/each}
+	</ul>
+	{#if cursor}
+		<p class="more"><button class="button" onclick={loadMore} disabled={loadingMore}>{loadingMore ? 'Loading…' : 'Show more'}</button></p>
+	{/if}
+{/if}
+
+<style>
+	.tabs {
+		display: flex;
+		gap: 0.25rem;
+		overflow-x: auto;
+		margin-bottom: 0.75rem;
+	}
+	.tabs a {
+		padding: 0.4rem 0.9rem;
+		border-radius: 999px;
+		text-decoration: none;
+		color: var(--muted);
+		white-space: nowrap;
+	}
+	.tabs a[aria-current='page'] {
+		background: var(--text);
+		color: var(--bg);
+	}
+	.toolbar {
+		display: flex;
+		gap: 0.5rem;
+		margin-bottom: 0.75rem;
+	}
+	.search {
+		flex: 1;
+	}
+	.search input {
+		width: 100%;
+		padding: 0.6rem 1rem;
+		border-radius: 999px;
+		border: 1px solid var(--line);
+		background: var(--surface);
+	}
+	.chips {
+		display: flex;
+		gap: 0.4rem;
+		overflow-x: auto;
+		padding-bottom: 0.5rem;
+		margin-bottom: 0.5rem;
+		scrollbar-width: thin;
+	}
+	.chip {
+		flex: none;
+		border: 1px solid var(--line);
+		background: var(--surface);
+		border-radius: 999px;
+		padding: 0.3rem 0.8rem;
+		font-size: 0.9rem;
+	}
+	.chip.active {
+		background: var(--accent);
+		border-color: var(--accent);
+		color: var(--accent-text);
+	}
+	.grid {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+		gap: 1.25rem 1rem;
+	}
+	.grid a {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		text-decoration: none;
+	}
+	.grid strong {
+		margin-top: 0.4rem;
+		line-height: 1.25;
+	}
+	.grid span {
+		font-size: 0.9rem;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.small {
+		font-size: 0.8rem !important;
+	}
+	@media (max-width: 30rem) {
+		.grid {
+			grid-template-columns: repeat(2, 1fr);
+		}
+	}
+	.more,
+	.empty {
+		text-align: center;
+		margin: 2rem 0;
+	}
+</style>
