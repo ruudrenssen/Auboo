@@ -80,17 +80,29 @@ _Avoid_: User (in docs), account, member
 A Listener who manages Libraries, Listeners and Library Access.
 _Avoid_: Owner, superuser, root
 
+**Setup**:
+Creating the first Admin on the Web Player's first-run page, while no Listener exists yet (ADR 0005).
+_Avoid_: Onboarding, install, registration
+
+**Session**:
+A Web Player that a Listener signed in to with name and password. It lasts 90 days while in use and can be signed out from any Player (ADR 0006).
+_Avoid_: Login (as a noun), cookie (in user-facing text)
+
 **Library Access**:
 The Admin's grant that lets a Listener see a Library.
 _Avoid_: Permission, share, subscription
 
 **Paired Player**:
-An App or Device that a Listener has linked to their account without typing a password on it. A Listener can see and remove their Paired Players.
+An App or Device that a Listener has linked to their account without typing a password on it. A Listener sees their Paired Players and Sessions in one list and can remove any of them.
 _Avoid_: Registered device, logged-in device
 
 **Pairing**:
-Linking an App or Device to a Listener by confirming a short code or QR code, shown on it, in the Web Player.
+Linking an App or Device to a Listener by confirming it in the Web Player: by its Pairing Code or QR code, or, for a Device without a screen, by picking it from the Players waiting nearby (ADR 0003, ADR 0007).
 _Avoid_: Login, sign-in, registration
+
+**Pairing Code**:
+The short code an App or Device shows while Pairing, which the Listener enters in the Web Player.
+_Avoid_: PIN, user code, token
 
 **Unpairing**:
 Removing a Paired Player from a Listener so it loses access.
