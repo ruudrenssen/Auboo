@@ -184,3 +184,27 @@ export const listWaitingPlayers = (f?: typeof fetch) =>
 /** Pairs an App or Device to you, by the Pairing Code it shows or, without a screen, by picking it. */
 export const confirmPairing = (by: { userCode: string } | { requestId: string }, name?: string) =>
 	send<{ name: string; kind: PlayerKind }>('POST', '/pair/confirm', { ...by, name });
+
+// Positions follow the Listener between Players; the most recent save wins.
+
+export type Progress = { track: number; position: number; savedAt: string };
+export type ContinueEntry = { audiobook: AudiobookSummary; progress: Progress; bookSeconds: number };
+
+export const getProgress = (id: string, f?: typeof fetch) =>
+	getJSON<{ progress: Progress | null }>(`/audiobooks/${encodeURIComponent(id)}/progress`, f).then((r) => r.progress);
+
+/** Saves a position and returns the one stored, which is newer if another Player saved later.
+ * keepalive lets the save finish while the page is closing. */
+export async function saveProgress(id: string, p: Progress, keepalive = false): Promise<Progress> {
+	const res = await fetch(`${API_BASE}/audiobooks/${encodeURIComponent(id)}/progress`, {
+		method: 'PUT',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(p),
+		keepalive
+	});
+	if (!res.ok) throw await failure(res);
+	return (await res.json()).progress;
+}
+
+export const listContinue = (f?: typeof fetch) =>
+	getJSON<{ audiobooks: ContinueEntry[] }>('/me/continue', f).then((r) => r.audiobooks);

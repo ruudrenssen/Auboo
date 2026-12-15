@@ -1,5 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { ApiError, getMe, getSetup, type Listener } from '#lib/api.ts';
+import { player } from '#lib/player.svelte.ts';
+import { adoptOldPositions, setListener } from '#lib/positions.ts';
 import type { LayoutLoad } from './$types';
 
 // Render entirely in the browser: the Web Player is a static app talking to the REST API.
@@ -20,6 +22,10 @@ export const load: LayoutLoad = async ({ fetch, url, depends }) => {
 	}
 	const path = url.pathname;
 	if (me) {
+		// Positions are kept per Listener (see positions.ts).
+		setListener(me.id);
+		player.setListener(me.id);
+		adoptOldPositions();
 		if (OPEN.includes(path)) redirect(307, '/');
 		return { me };
 	}

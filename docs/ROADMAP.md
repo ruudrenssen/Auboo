@@ -25,13 +25,13 @@ Moving the playhead in a 20-hour Audiobook must be easy and exact, on touch and 
 - Chapter marks are drawn on the bar (up to 80 Chapters).
 - Accessible: the scrubber stays a slider with `aria-valuetext` such as "2 h 14 min, Chapter 12".
 
-## Milestone 3: Listeners and Pairing
+## ✅ Milestone 3: Listeners and Pairing
 Decisions: first Admin via Setup (ADR 0005), Web Player Sessions (ADR 0006), Pairing (ADR 0003) and screenless Devices (ADR 0007). One PR per step:
 
 1. **Listeners and signing in** (built in PR #9). Setup, sign in and out, change password, `auboo reset-password`. Every API route needs a Session or a Player token. The Admin adds and removes Listeners and resets their passwords.
 2. **Library Access** (built in PR #10). The Admin ticks Libraries per Listener, or turns on "All Libraries, including new ones". The API only lists and serves what the Listener may see; anything else is a 404.
 3. **Pairing** (built in PR #11). Device authorization flow (RFC 8628) with a Pairing Code and QR code link, the Players waiting nearby list, and a "Your Players" page to rename, Unpair or sign out. Tests drive a fake App and Device. The mDNS announcement moved to the Device work below: inside Docker's default network, multicast doesn't reach the home network, so it needs host networking, which is best set up and tested together with a real Device.
-4. **Position follows the Listener.** Position is saved per Listener and Audiobook (latest save wins), with a "Continue listening" row. Positions in a browser's `localStorage` are uploaded on first sign-in. Playback speed stays per Player.
+4. **Position follows the Listener** (built in PR #12). Position is saved per Listener and Audiobook (latest save wins), with a "Continue listening" row. Positions in a browser's `localStorage` are uploaded on first sign-in. Playback speed stays per Player.
 
 ## Milestone 4: Playlist Import
 - A Web Player page where a Listener pastes a YouTube playlist URL.

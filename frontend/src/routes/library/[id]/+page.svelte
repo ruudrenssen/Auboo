@@ -2,6 +2,7 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import { listAudiobooks, startScan, type AudiobookSummary } from '#lib/api.ts';
 	import { length, people } from '#lib/format.ts';
+	import { player } from '#lib/player.svelte.ts';
 	import Cover from '#lib/components/Cover.svelte';
 	import type { PageProps } from './$types';
 
@@ -85,6 +86,26 @@
 		</button>
 	{/if}
 </div>
+
+{#if data.continuing.length > 0}
+	<section class="continue" aria-labelledby="continue-heading">
+		<h2 id="continue-heading">Continue listening</h2>
+		<ul>
+			{#each data.continuing as c (c.audiobook.id)}
+				{@const b = c.audiobook}
+				{@const at = player.book?.id === b.id ? player.bookTime : c.bookSeconds}
+				<li>
+					<a href="/book/{b.id}">
+						<Cover id={b.id} title={b.title} hasCover={b.hasCover} size={160} />
+						<span class="bar" aria-hidden="true"><span style:width="{(100 * at) / b.durationSeconds}%"></span></span>
+						<strong>{b.title}</strong>
+						<span class="muted small">{b.durationSeconds - at < 60 ? 'under 1 min' : length(b.durationSeconds - at)} left</span>
+					</a>
+				</li>
+			{/each}
+		</ul>
+	</section>
+{/if}
 
 {#if data.series.length > 0}
 	<nav class="chips" aria-label="Series">
@@ -211,6 +232,49 @@
 		.grid {
 			grid-template-columns: repeat(2, 1fr);
 		}
+	}
+	.continue h2 {
+		font-size: 1.05rem;
+		margin: 0.5rem 0 0.6rem;
+	}
+	.continue ul {
+		list-style: none;
+		padding: 0 0 0.5rem;
+		margin: 0 0 1rem;
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: 7.5rem;
+		gap: 0.9rem;
+		overflow-x: auto;
+		scroll-snap-type: x proximity;
+	}
+	.continue li {
+		scroll-snap-align: start;
+	}
+	.continue a {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		text-decoration: none;
+	}
+	.continue strong {
+		font-size: 0.9rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.bar {
+		display: block;
+		height: 3px;
+		border-radius: 2px;
+		background: var(--line);
+		margin-top: 0.35rem;
+		overflow: hidden;
+	}
+	.bar span {
+		display: block;
+		height: 100%;
+		background: var(--accent);
 	}
 	.more,
 	.empty {

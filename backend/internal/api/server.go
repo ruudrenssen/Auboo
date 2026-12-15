@@ -62,6 +62,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}/tracks/{trackIndex}/stream", s.signedIn(s.streamTrack))
 	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}/tracks/{trackIndex}/download", s.signedIn(s.downloadTrack))
 	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}/download", s.signedIn(s.downloadAudiobook))
+	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}/progress", s.signedIn(s.getProgress))
+	mux.HandleFunc("PUT "+Prefix+"/audiobooks/{audiobookId}/progress", s.signedIn(s.saveProgress))
+	mux.HandleFunc("GET "+Prefix+"/me/continue", s.signedIn(s.continueListening))
 
 	// Admins only.
 	mux.HandleFunc("POST "+Prefix+"/libraries/{libraryId}/scan", s.adminOnly(s.startScan))
