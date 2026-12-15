@@ -79,7 +79,7 @@ paths:
         - $ref: '#/components/parameters/cursor'
       responses:
         '200':
-          description: One page of Audiobooks, sorted by Series position, then title
+          description: One page of Audiobooks, sorted by title, with each Series kept together in Series order
           content:
             application/json:
               schema:

@@ -4,6 +4,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"time"
 )
 
 // Config holds the service settings.
@@ -14,6 +15,8 @@ type Config struct {
 	LibraryDir string
 	// DataDir is a writable folder for the Library index and caches.
 	DataDir string
+	// ScanInterval is how often every Library is rescanned; 0 scans only at start.
+	ScanInterval time.Duration
 }
 
 // FromEnv builds a Config from AUBOO_* environment variables, with defaults
@@ -27,6 +30,12 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		LibraryDir: envOr(getenv, "AUBOO_LIBRARY_DIR", "/library"),
 		DataDir:    envOr(getenv, "AUBOO_DATA_DIR", "/data"),
 	}
+	interval := envOr(getenv, "AUBOO_SCAN_INTERVAL", "30m")
+	d, err := time.ParseDuration(interval)
+	if err != nil || d < 0 {
+		return Config{}, fmt.Errorf("AUBOO_SCAN_INTERVAL must be a duration such as 30m or 0, got %q", interval)
+	}
+	c.ScanInterval = d
 	if c.LibraryDir == c.DataDir {
 		return Config{}, fmt.Errorf("AUBOO_LIBRARY_DIR and AUBOO_DATA_DIR must differ (both %q)", c.LibraryDir)
 	}
