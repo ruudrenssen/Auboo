@@ -67,7 +67,11 @@ class Player {
 
 		// Bring back the last Audiobook, paused where it was left.
 		const last = localStorage.getItem(LAST_BOOK_KEY);
-		if (last) getAudiobook(last).then((b) => this.open(b, false), () => localStorage.removeItem(LAST_BOOK_KEY));
+		if (last)
+			getAudiobook(last).then(
+				(b) => this.open(b, false),
+				(e) => e?.status === 404 && localStorage.removeItem(LAST_BOOK_KEY)
+			);
 	}
 
 	/** Opens an Audiobook at its saved position (or a given place). */
@@ -79,6 +83,18 @@ class Player {
 		const track = Math.min(saved.track, book.tracks.length - 1);
 		this.#load(track, saved.position, autoplay);
 		this.#updateMetadata();
+	}
+
+	/** Stops playback and closes the Audiobook when the Listener signs out, so the next one starts fresh. */
+	close() {
+		this.#save(true);
+		localStorage.removeItem(LAST_BOOK_KEY);
+		this.#audio?.pause();
+		this.#audio?.removeAttribute('src');
+		this.#audio?.load();
+		this.book = null;
+		this.playing = false;
+		this.loading = false;
 	}
 
 	toggle() {

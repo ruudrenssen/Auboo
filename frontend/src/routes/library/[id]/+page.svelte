@@ -79,9 +79,11 @@
 			oninput={onSearch}
 		/>
 	</label>
-	<button class="button" onclick={rescan} disabled={scanRequested || data.library.scanning}>
-		{scanRequested || data.library.scanning ? 'Scanning…' : 'Rescan'}
-	</button>
+	{#if data.me?.admin}
+		<button class="button" onclick={rescan} disabled={scanRequested || data.library.scanning}>
+			{scanRequested || data.library.scanning ? 'Scanning…' : 'Rescan'}
+		</button>
+	{/if}
 </div>
 
 {#if data.series.length > 0}

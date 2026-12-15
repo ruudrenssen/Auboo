@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -26,6 +27,13 @@ var version = "dev"
 
 func main() {
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	if len(os.Args) > 1 {
+		if err := command(os.Args[1:], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "auboo:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := run(log); err != nil {
 		log.Error("service stopped", "err", err)
 		os.Exit(1)
@@ -52,6 +60,7 @@ func run(log *slog.Logger) error {
 
 	scanner := &library.Scanner{Root: cfg.LibraryDir, Prober: probe.FFprobe{}, Cache: db, Sink: db, Log: log}
 	go scanner.Run(ctx, cfg.ScanInterval)
+	go dropExpiredSessions(ctx, db, log)
 
 	handler := (&api.Server{
 		Version: version, Log: log, Store: db, Scanner: scanner, Ctx: ctx,
@@ -82,5 +91,21 @@ func run(log *slog.Logger) error {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		return srv.Shutdown(shutdownCtx)
+	}
+}
+
+// dropExpiredSessions removes expired Sessions once an hour.
+func dropExpiredSessions(ctx context.Context, db *store.Store, log *slog.Logger) {
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		if err := db.DeleteExpiredSessions(ctx, time.Now()); err != nil && ctx.Err() == nil {
+			log.Error("drop expired sessions", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
 	}
 }

@@ -60,16 +60,23 @@ docker compose up -d --build
 
 Use `--build` while the repository is private: the `ghcr.io` images are private too, so a plain `up` would try to pull them and fail without a GHCR login. Images are built for amd64, arm64 and armv7, so the same setup works on a NAS, a Raspberry Pi or a home server.
 
-### 6. Open the Web Player
+### 6. Open the Web Player and create the Admin
 <http://localhost:8080>, or `http://<host-ip>:8080` from another device on your network.
+
+The first visit shows **Setup**: pick a name and password for the Admin (ADR 0005). The Admin adds the other Listeners under **Listeners**. An existing install shows Setup once after updating to this version. Every Player now needs to be signed in; a browser stays signed in for 90 days while it is used (ADR 0006).
+
+Forgot the Admin password? Reset it from the host, which prints a new one and signs that Listener out everywhere:
+
+```sh
+docker compose exec service auboo reset-password <name>
+```
 
 ### 7. Check the scan
 ```sh
 docker compose logs service | grep "scan finished"   # one line per Library, with its Audiobook count
-curl localhost:8080/api/v1/libraries
 ```
 
-New files are picked up every 30 minutes (`AUBOO_SCAN_INTERVAL`), or at once with **Rescan** in the Web Player.
+New files are picked up every 30 minutes (`AUBOO_SCAN_INTERVAL`), or at once with **Rescan** in the Web Player (Admins only).
 
 ### Common pitfalls
 - **Files loose in the audiobook folder are ignored.** They must sit inside a Library folder such as `Fiction/`.
