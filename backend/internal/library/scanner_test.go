@@ -2,6 +2,10 @@ package library
 
 import (
 	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -26,6 +30,7 @@ type memStore struct {
 	cache map[string]probe.Result
 	books map[string][]Audiobook
 	kept  []string
+	calls []string // ReplaceLibrary and KeepLibraries, in order
 }
 
 func (m *memStore) GetProbe(_ context.Context, path string, size, mtime int64) (probe.Result, bool, error) {
@@ -44,11 +49,13 @@ func (m *memStore) PutProbe(_ context.Context, path string, size, mtime int64, r
 
 func (m *memStore) ReplaceLibrary(_ context.Context, lib Library, books []Audiobook, _ time.Time) error {
 	m.books[lib.Name] = books
+	m.calls = append(m.calls, "replace "+lib.Name)
 	return nil
 }
 
 func (m *memStore) KeepLibraries(_ context.Context, ids []string) error {
 	m.kept = ids
+	m.calls = append(m.calls, fmt.Sprintf("keep %d", len(ids)))
 	return nil
 }
 
@@ -73,5 +80,43 @@ func TestScanUsesProbeCache(t *testing.T) {
 	}
 	if err := s.ScanLibrary(context.Background(), "nope"); err != ErrUnknownLibrary {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestRemovedLibraryIsForgottenBeforeScanning(t *testing.T) {
+	root := t.TempDir()
+	touch(t, root, "Fiction/A/1.mp3", "Old/B/1.mp3")
+	m := &memStore{cache: map[string]probe.Result{}, books: map[string][]Audiobook{}}
+	s := &Scanner{Root: root, Prober: &countingProber{}, Cache: m, Sink: m}
+	if err := s.ScanAll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	// The Old folder goes away; the next Scan forgets it before scanning anything.
+	if err := os.RemoveAll(filepath.Join(root, "Old")); err != nil {
+		t.Fatal(err)
+	}
+	m.calls = nil
+	if err := s.ScanAll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(m.calls, ", "); got != "keep 1, replace Fiction, keep 1" {
+		t.Fatalf("ScanAll calls: %s", got)
+	}
+
+	// Rescan of one Library forgets removed ones too.
+	touch(t, root, "Gone/C/1.mp3")
+	if err := s.Prune(context.Background()); err != nil || len(m.kept) != 2 {
+		t.Fatalf("prune: err=%v kept=%v", err, m.kept)
+	}
+	if err := os.RemoveAll(filepath.Join(root, "Gone")); err != nil {
+		t.Fatal(err)
+	}
+	m.calls = nil
+	if err := s.ScanLibrary(context.Background(), ID("Fiction")); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(m.calls, ", "); got != "keep 1, replace Fiction" {
+		t.Fatalf("ScanLibrary calls: %s", got)
 	}
 }

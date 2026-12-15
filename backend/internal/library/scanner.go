@@ -74,29 +74,52 @@ func (s *Scanner) IsScanning(libraryID string) bool {
 }
 
 // ScanAll scans every Library and forgets Libraries whose folder is gone.
+// It forgets them first, so they disappear at once rather than after a long
+// Scan, and again at the end for folders removed while it ran.
 func (s *Scanner) ScanAll(ctx context.Context) error {
 	libs, err := s.Libraries()
 	if err != nil {
 		return err
 	}
-	ids := make([]string, len(libs))
 	var errs []error
-	for i, lib := range libs {
-		ids[i] = lib.ID
+	if err := s.keep(ctx, libs); err != nil {
+		errs = append(errs, err)
+	}
+	for _, lib := range libs {
 		if err := s.scan(ctx, lib); err != nil {
 			errs = append(errs, err)
 		}
 	}
-	if err := s.Sink.KeepLibraries(ctx, ids); err != nil {
+	if err := s.Prune(ctx); err != nil {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
 }
 
-// ScanLibrary scans one Library.
+// Prune forgets Libraries whose folder is gone, without scanning.
+func (s *Scanner) Prune(ctx context.Context) error {
+	libs, err := s.Libraries()
+	if err != nil {
+		return err
+	}
+	return s.keep(ctx, libs)
+}
+
+func (s *Scanner) keep(ctx context.Context, libs []Library) error {
+	ids := make([]string, len(libs))
+	for i, lib := range libs {
+		ids[i] = lib.ID
+	}
+	return s.Sink.KeepLibraries(ctx, ids)
+}
+
+// ScanLibrary scans one Library, after forgetting Libraries whose folder is gone.
 func (s *Scanner) ScanLibrary(ctx context.Context, id string) error {
 	libs, err := s.Libraries()
 	if err != nil {
+		return err
+	}
+	if err := s.keep(ctx, libs); err != nil {
 		return err
 	}
 	for _, lib := range libs {
