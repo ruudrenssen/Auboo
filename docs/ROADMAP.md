@@ -5,7 +5,7 @@ Library scanning, the REST API, streaming (original and transcoded), downloads a
 
 ## Milestone 2: Web Player polish
 
-### Precision scrubbing for long Audiobooks
+### Precision scrubbing for long Audiobooks (built in PR #7)
 Moving the playhead in a 20-hour Audiobook must be easy and exact, on touch and with a mouse.
 
 - Press and drag on the playhead to scrub. Nothing seeks until release, so playback doesn't stutter.
@@ -21,7 +21,8 @@ Moving the playhead in a 20-hour Audiobook must be easy and exact, on touch and 
   Exact bands and steps get tuned by trying them on a phone.
 - While scrubbing, a bubble above the finger shows the target time, the Chapter title there and the current speed ("Fine · 3 s"). On phones, a short vibration marks each change of speed.
 - The steps are relative to where the drag started, so the playhead doesn't jump to the finger on touch. A plain tap on the bar still seeks directly.
-- Keyboard: ←/→ = 15 s, Shift+←/→ = 1 min, Page Up/Down = previous/next Chapter.
+- Keyboard: ←/→ (or ↓/↑) = 15 s, Shift = 1 min, Page Up/Down = previous/next Chapter, Home/End = start/end.
+- Chapter marks are drawn on the bar (up to 80 Chapters).
 - Accessible: the scrubber stays a slider with `aria-valuetext` such as "2 h 14 min, Chapter 12".
 
 ## Milestone 3: Listeners and Pairing

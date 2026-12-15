@@ -3,6 +3,7 @@
 	import { player } from '#lib/player.svelte.ts';
 	import { clock } from '#lib/format.ts';
 	import Cover from './Cover.svelte';
+	import Scrubber from './Scrubber.svelte';
 
 	let audio: HTMLAudioElement;
 	let bar = $state<HTMLElement>();
@@ -40,18 +41,13 @@
 	<section class="bar" bind:this={bar} aria-label="Player">
 		<div class="progress">
 			<span class="time">{clock(shown)}</span>
-			<input
-				type="range"
-				min="0"
-				max={player.duration}
-				step="1"
-				value={shown}
-				aria-label="Position in the Audiobook"
-				oninput={(e) => (scrubbing = Number(e.currentTarget.value))}
-				onchange={(e) => {
-					player.seek(Number(e.currentTarget.value));
-					scrubbing = null;
-				}}
+			<Scrubber
+				{book}
+				value={player.bookTime}
+				duration={player.duration}
+				bind:preview={scrubbing}
+				onseek={(t) => player.seek(t)}
+				onchapter={(d) => (d > 0 ? player.nextChapter() : player.previousChapter())}
 			/>
 			<span class="time">-{clock(player.duration - shown)}</span>
 		</div>
@@ -99,10 +95,6 @@
 		gap: 0.6rem;
 		max-width: 70rem;
 		margin: 0 auto;
-	}
-	.progress input {
-		flex: 1;
-		accent-color: var(--accent);
 	}
 	.time {
 		font-variant-numeric: tabular-nums;
