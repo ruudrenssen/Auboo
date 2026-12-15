@@ -2,6 +2,7 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import { untrack } from 'svelte';
 	import { listAudiobooks, listLibraries, startScan, type AudiobookSummary } from '#lib/api.ts';
+	import { browsable } from '#lib/libraries.ts';
 	import { POLL_MS, scanOver, type ScanState } from '#lib/scanwatch.ts';
 	import { length, people } from '#lib/format.ts';
 	import { player } from '#lib/player.svelte.ts';
@@ -23,6 +24,7 @@
 		search = data.q;
 	});
 
+	const tabs = $derived(browsable(data.libraries, data.library.id));
 	const books = $derived([...data.page.audiobooks, ...extra]);
 	const activeSeries = $derived(data.series.find((s) => s.id === data.seriesId));
 
@@ -94,9 +96,9 @@
 
 <svelte:head><title>{data.library.name} · Auboo</title></svelte:head>
 
-{#if data.libraries.length > 1}
+{#if tabs.length > 1}
 	<nav class="tabs" aria-label="Libraries">
-		{#each data.libraries as lib (lib.id)}
+		{#each tabs as lib (lib.id)}
 			<a href="/library/{lib.id}" aria-current={lib.id === data.library.id ? 'page' : undefined}>{lib.name}</a>
 		{/each}
 	</nav>
