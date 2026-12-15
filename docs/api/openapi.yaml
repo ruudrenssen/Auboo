@@ -10,7 +10,7 @@ info:
     `bearerAuth` is reserved for Listener sessions and Paired Player tokens (ADR 0003), which
     will be added without changing these paths.
 
-    In milestone 1, each top-level folder of the mounted library directory is one Library.
+    Each top-level folder of the mounted library directory is one Library (a Library Folder).
 servers:
   - url: /api/v1
 security:

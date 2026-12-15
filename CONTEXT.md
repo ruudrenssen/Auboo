@@ -9,7 +9,7 @@ A named collection of Audiobooks built from one Library Folder. There can be sev
 _Avoid_: Collection, catalog, media
 
 **Library Folder**:
-The folder on the host that a Library is built from. It is the source of truth: an Audiobook exists because its files are there.
+One top-level folder of the audiobook folder given to the service, such as `Fiction/` or `Kids/`; each becomes one Library. It is the source of truth: an Audiobook exists because its files are there.
 _Avoid_: Media folder, root, share
 
 **Audiobook**:
