@@ -22,7 +22,15 @@ CREATE TABLE IF NOT EXISTS listeners (
 	name TEXT NOT NULL UNIQUE COLLATE NOCASE,
 	password_hash TEXT NOT NULL,
 	is_admin INTEGER NOT NULL DEFAULT 0,
-	created_at TEXT NOT NULL
+	created_at TEXT NOT NULL,
+	all_libraries INTEGER NOT NULL DEFAULT 0
+);
+-- Library Access: which Libraries a Listener may see. No foreign key to
+-- libraries, so a grant survives a Library Folder that is briefly missing.
+CREATE TABLE IF NOT EXISTS library_access (
+	listener_id TEXT NOT NULL REFERENCES listeners(id) ON DELETE CASCADE,
+	library_id TEXT NOT NULL,
+	PRIMARY KEY (listener_id, library_id)
 );
 CREATE TABLE IF NOT EXISTS sessions (
 	token_hash TEXT PRIMARY KEY,
@@ -42,7 +50,12 @@ type Listener struct {
 	PasswordHash string
 	Admin        bool
 	CreatedAt    time.Time
+	// AllLibraries gives Library Access to every Library, including new ones.
+	AllLibraries bool
 }
+
+// SeesEveryLibrary reports whether the Listener needs no per-Library grant.
+func (l Listener) SeesEveryLibrary() bool { return l.Admin || l.AllLibraries }
 
 // Session is a signed-in Web Player (ADR 0006). Only the hash of its token is kept.
 type Session struct {
@@ -54,12 +67,12 @@ type Session struct {
 	ExpiresAt  time.Time
 }
 
-const listenerCols = `id, name, password_hash, is_admin, created_at`
+const listenerCols = `id, name, password_hash, is_admin, created_at, all_libraries`
 
 func scanListener(row interface{ Scan(...any) error }) (Listener, error) {
 	var l Listener
 	var created string
-	if err := row.Scan(&l.ID, &l.Name, &l.PasswordHash, &l.Admin, &created); errors.Is(err, sql.ErrNoRows) {
+	if err := row.Scan(&l.ID, &l.Name, &l.PasswordHash, &l.Admin, &created, &l.AllLibraries); errors.Is(err, sql.ErrNoRows) {
 		return l, ErrNotFound
 	} else if err != nil {
 		return l, err
@@ -107,8 +120,8 @@ type execer interface {
 
 func insertListener(ctx context.Context, db execer, name, passwordHash string, admin bool) (Listener, error) {
 	l := Listener{ID: uuid.NewString(), Name: name, PasswordHash: passwordHash, Admin: admin, CreatedAt: time.Now().UTC().Truncate(time.Second)}
-	_, err := db.ExecContext(ctx, `INSERT INTO listeners(`+listenerCols+`) VALUES(?,?,?,?,?)`,
-		l.ID, l.Name, l.PasswordHash, l.Admin, l.CreatedAt.Format(time.RFC3339))
+	_, err := db.ExecContext(ctx, `INSERT INTO listeners(`+listenerCols+`) VALUES(?,?,?,?,?,?)`,
+		l.ID, l.Name, l.PasswordHash, l.Admin, l.CreatedAt.Format(time.RFC3339), l.AllLibraries)
 	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
 		return Listener{}, ErrNameTaken
 	}
@@ -204,13 +217,13 @@ func (s *Store) CreateSession(ctx context.Context, sess Session) error {
 // SessionListener returns a Session that has not expired at now, with its Listener.
 func (s *Store) SessionListener(ctx context.Context, tokenHash string, now time.Time) (Session, Listener, error) {
 	row := s.db.QueryRowContext(ctx, `SELECT s.token_hash, s.listener_id, s.user_agent, s.created_at, s.last_used_at, s.expires_at,
-		l.id, l.name, l.password_hash, l.is_admin, l.created_at
+		l.id, l.name, l.password_hash, l.is_admin, l.created_at, l.all_libraries
 		FROM sessions s JOIN listeners l ON l.id = s.listener_id WHERE s.token_hash=? AND s.expires_at > ?`, tokenHash, ts(now))
 	var sess Session
 	var l Listener
 	var created, lastUsed, expires, lCreated string
 	err := row.Scan(&sess.TokenHash, &sess.ListenerID, &sess.UserAgent, &created, &lastUsed, &expires,
-		&l.ID, &l.Name, &l.PasswordHash, &l.Admin, &lCreated)
+		&l.ID, &l.Name, &l.PasswordHash, &l.Admin, &lCreated, &l.AllLibraries)
 	if errors.Is(err, sql.ErrNoRows) {
 		return sess, l, ErrNotFound
 	}
@@ -243,3 +256,70 @@ func (s *Store) DeleteExpiredSessions(ctx context.Context, now time.Time) error 
 }
 
 func ts(t time.Time) string { return t.UTC().Format(time.RFC3339) }
+
+// migrateListeners brings a database from before Library Access up to date.
+func migrateListeners(db *sql.DB) error {
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('listeners') WHERE name='all_libraries'`).Scan(&n); err != nil {
+		return err
+	}
+	if n == 0 {
+		_, err := db.Exec(`ALTER TABLE listeners ADD COLUMN all_libraries INTEGER NOT NULL DEFAULT 0`)
+		return err
+	}
+	return nil
+}
+
+// LibraryAccess returns the ids of the Libraries a Listener was given, for
+// every Listener, keyed by Listener id.
+func (s *Store) LibraryAccess(ctx context.Context) (map[string][]string, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT listener_id, library_id FROM library_access ORDER BY library_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]string{}
+	for rows.Next() {
+		var l, lib string
+		if err := rows.Scan(&l, &lib); err != nil {
+			return nil, err
+		}
+		out[l] = append(out[l], lib)
+	}
+	return out, rows.Err()
+}
+
+// SetLibraryAccess replaces a Listener's Library Access.
+func (s *Store) SetLibraryAccess(ctx context.Context, listenerID string, all bool, libraryIDs []string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `UPDATE listeners SET all_libraries=? WHERE id=?`, all, listenerID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM library_access WHERE listener_id=?`, listenerID); err != nil {
+		return err
+	}
+	for _, id := range libraryIDs {
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO library_access(listener_id, library_id) VALUES(?,?)`, listenerID, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// CanSeeLibrary reports whether a Listener has Library Access to a Library.
+func (s *Store) CanSeeLibrary(ctx context.Context, l Listener, libraryID string) (bool, error) {
+	if l.SeesEveryLibrary() {
+		return true, nil
+	}
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM library_access WHERE listener_id=? AND library_id=?`, l.ID, libraryID).Scan(&n)
+	return n > 0, err
+}

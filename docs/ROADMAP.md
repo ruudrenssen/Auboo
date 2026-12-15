@@ -29,7 +29,7 @@ Moving the playhead in a 20-hour Audiobook must be easy and exact, on touch and 
 Decisions: first Admin via Setup (ADR 0005), Web Player Sessions (ADR 0006), Pairing (ADR 0003) and screenless Devices (ADR 0007). One PR per step:
 
 1. **Listeners and signing in** (built in PR #9). Setup, sign in and out, change password, `auboo reset-password`. Every API route needs a Session or a Player token. The Admin adds and removes Listeners and resets their passwords.
-2. **Library Access.** The Admin ticks Libraries per Listener, or turns on "All Libraries, including new ones". The API only lists and serves what the Listener may see; anything else is a 404.
+2. **Library Access** (built in PR #10). The Admin ticks Libraries per Listener, or turns on "All Libraries, including new ones". The API only lists and serves what the Listener may see; anything else is a 404.
 3. **Pairing.** Device authorization flow (RFC 8628) with a Pairing Code and QR code, the Players waiting nearby list, mDNS announcement, and a "Your Players" page to rename, Unpair or sign out. A Go test client stands in for an App and a Device.
 4. **Position follows the Listener.** Position is saved per Listener and Audiobook (latest save wins), with a "Continue listening" row. Positions in a browser's `localStorage` are uploaded on first sign-in. Playback speed stays per Player.
 

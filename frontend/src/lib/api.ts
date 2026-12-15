@@ -131,7 +131,9 @@ export function streamUrl(id: string, track: Track, start = 0) {
 // Listeners and Sessions (ADR 0005, ADR 0006). The Session lives in an HttpOnly
 // cookie that the browser sends with every API call, streams and downloads included.
 
-export type Listener = { id: string; name: string; admin: boolean; createdAt: string };
+export type Listener = { id: string; name: string; admin: boolean; allLibraries: boolean; createdAt: string };
+/** A Listener as an Admin sees them, with the Libraries they were given. */
+export type ListenerWithAccess = Listener & { libraryIds: string[] };
 
 export const getSetup = (f?: typeof fetch) => getJSON<{ needed: boolean }>('/setup', f);
 export const setup = (name: string, password: string) => send<Listener>('POST', '/setup', { name, password });
@@ -142,12 +144,16 @@ export const changePassword = (currentPassword: string, newPassword: string) =>
 	send('PUT', '/me/password', { currentPassword, newPassword });
 
 export const listListeners = (f?: typeof fetch) =>
-	getJSON<{ listeners: Listener[] }>('/listeners', f).then((r) => r.listeners);
+	getJSON<{ listeners: ListenerWithAccess[] }>('/listeners', f).then((r) => r.listeners);
 export const createListener = (name: string, password: string, admin: boolean) =>
 	send<Listener>('POST', '/listeners', { name, password, admin });
 export const deleteListener = (id: string) => send('DELETE', `/listeners/${encodeURIComponent(id)}`);
 export const resetListenerPassword = (id: string, password: string) =>
 	send('PUT', `/listeners/${encodeURIComponent(id)}/password`, { password });
+
+/** Sets which Libraries a Listener sees: all of them (including new ones), or only those listed. */
+export const setLibraryAccess = (id: string, allLibraries: boolean, libraryIds: string[]) =>
+	send('PUT', `/listeners/${encodeURIComponent(id)}/access`, { allLibraries, libraryIds });
 
 /** Passwords need at least this many characters (the service checks too). */
 export const MIN_PASSWORD_LENGTH = 8;

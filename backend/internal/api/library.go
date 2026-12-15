@@ -92,18 +92,29 @@ func (s *Server) listLibraries(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
+	c, _ := callerFrom(r.Context())
 	out := make([]libraryJSON, 0, len(rows))
 	for _, l := range rows {
+		if ok, err := s.Store.CanSeeLibrary(r.Context(), c.Listener, l.ID); err != nil {
+			s.internalError(w, err)
+			return
+		} else if !ok {
+			continue
+		}
 		out = append(out, libraryJSON{ID: l.ID, Name: l.Name, AudiobookCount: l.AudiobookCount,
 			Scanning: s.Scanner.IsScanning(l.ID), LastScanAt: l.LastScanAt})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"libraries": out})
 }
 
-// requireLibrary writes a 404 and returns false when the Library is unknown.
+// requireLibrary writes a 404 and returns false when the Library is unknown,
+// or the caller has no Library Access to it, so it doesn't reveal that it exists.
 func (s *Server) requireLibrary(w http.ResponseWriter, r *http.Request) (string, bool) {
 	id := r.PathValue("libraryId")
 	ok, err := s.Store.LibraryExists(r.Context(), id)
+	if err == nil && ok {
+		ok, err = s.canSee(r, id)
+	}
 	if err != nil {
 		s.internalError(w, err)
 		return "", false
@@ -242,12 +253,27 @@ func (s *Server) getCover(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
-	w.Header().Set("Cache-Control", "public, max-age=86400")
+	// private: a Cover is only for Listeners with Library Access.
+	w.Header().Set("Cache-Control", "private, max-age=86400")
 	http.ServeFile(w, r, file)
 }
 
+// canSee reports whether the caller has Library Access to a Library.
+func (s *Server) canSee(r *http.Request, libraryID string) (bool, error) {
+	c, _ := callerFrom(r.Context())
+	return s.Store.CanSeeLibrary(r.Context(), c.Listener, libraryID)
+}
+
+// loadAudiobook finds the Audiobook named in the path. Without Library Access
+// to its Library, it answers 404 as if the Audiobook didn't exist.
 func (s *Server) loadAudiobook(w http.ResponseWriter, r *http.Request) (library.Audiobook, bool) {
 	b, err := s.Store.Audiobook(r.Context(), r.PathValue("audiobookId"))
+	if err == nil {
+		var ok bool
+		if ok, err = s.canSee(r, b.LibraryID); err == nil && !ok {
+			err = store.ErrNotFound
+		}
+	}
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "not_found", "No such Audiobook")
 		return b, false
