@@ -8,11 +8,16 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
 	"github.com/ruudrenssen/auboo/backend/internal/api"
 	"github.com/ruudrenssen/auboo/backend/internal/config"
+	"github.com/ruudrenssen/auboo/backend/internal/cover"
+	"github.com/ruudrenssen/auboo/backend/internal/library"
+	"github.com/ruudrenssen/auboo/backend/internal/probe"
+	"github.com/ruudrenssen/auboo/backend/internal/store"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -32,15 +37,31 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
-	srv := &http.Server{
-		Addr:              cfg.Listen,
-		Handler:           (&api.Server{Version: version, Log: log}).Handler(),
-		ReadHeaderTimeout: 10 * time.Second,
-		// No WriteTimeout: streams and downloads can run for hours.
+	if err := os.MkdirAll(cfg.DataDir, 0o755); err != nil {
+		return err
 	}
+	db, err := store.Open(filepath.Join(cfg.DataDir, "auboo.db"))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	scanner := &library.Scanner{Root: cfg.LibraryDir, Prober: probe.FFprobe{}, Cache: db, Sink: db, Log: log}
+	go scanner.Run(ctx, cfg.ScanInterval)
+
+	handler := (&api.Server{
+		Version: version, Log: log, Store: db, Scanner: scanner, Ctx: ctx,
+		Covers: &cover.Cache{Dir: filepath.Join(cfg.DataDir, "covers")},
+	}).Handler()
+	srv := &http.Server{
+		Addr:              cfg.Listen,
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		// No WriteTimeout: streams and downloads can run for hours.
+	}
 
 	errc := make(chan error, 1)
 	go func() {

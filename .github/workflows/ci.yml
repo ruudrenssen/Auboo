@@ -20,9 +20,11 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: backend/go.mod
+      - name: Install ffmpeg (used by the scanner tests)
+        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends ffmpeg
       - run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - run: go vet ./...
-      - run: go test ./...
+      - run: go test -race ./...
 
   web-player:
     runs-on: ubuntu-latest

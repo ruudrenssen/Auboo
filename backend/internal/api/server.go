@@ -2,9 +2,14 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
+
+	"github.com/ruudrenssen/auboo/backend/internal/cover"
+	"github.com/ruudrenssen/auboo/backend/internal/library"
+	"github.com/ruudrenssen/auboo/backend/internal/store"
 )
 
 // Prefix is the base path of every API route.
@@ -14,12 +19,23 @@ const Prefix = "/api/v1"
 type Server struct {
 	Version string
 	Log     *slog.Logger
+	Store   *store.Store
+	Scanner *library.Scanner
+	Covers  *cover.Cache
+	// Ctx bounds background work started by requests, such as a Scan.
+	Ctx context.Context
 }
 
 // Handler returns the router for all API routes.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+Prefix+"/health", s.health)
+	mux.HandleFunc("GET "+Prefix+"/libraries", s.listLibraries)
+	mux.HandleFunc("GET "+Prefix+"/libraries/{libraryId}/audiobooks", s.listAudiobooks)
+	mux.HandleFunc("GET "+Prefix+"/libraries/{libraryId}/series", s.listSeries)
+	mux.HandleFunc("POST "+Prefix+"/libraries/{libraryId}/scan", s.startScan)
+	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}", s.getAudiobook)
+	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}/cover", s.getCover)
 	mux.HandleFunc(Prefix+"/", s.notFound)
 	return mux
 }
