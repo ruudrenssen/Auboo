@@ -28,11 +28,12 @@ services:
   metube:
     image: ghcr.io/alexta69/metube:${AUBOO_METUBE_TAG:-latest}
     restart: unless-stopped
+    # Run as the user the service reads as, from the start. With PUID/PGID the
+    # entrypoint creates TEMP_DIR and STATE_DIR as root before switching user,
+    # and without chowning (which we don't want on the whole Library) metube
+    # then can't write there.
+    user: "1000:1000"
     environment:
-      # Write as the user the service reads as, and never chown the Library.
-      PUID: "1000"
-      PGID: "1000"
-      CHOWN_DIRS: "false"
       # Playlists land in <Library Folder>/<playlist>/, one Track per video, in playlist order (ADR 0008).
       DOWNLOAD_DIR: /library
       AUDIO_DOWNLOAD_DIR: /library
