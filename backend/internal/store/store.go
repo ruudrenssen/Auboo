@@ -61,7 +61,7 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1) // SQLite has one writer; one connection avoids lock errors
-	if _, err := db.Exec(schema + listenerSchema + playerSchema + progressSchema + importSchema); err != nil {
+	if _, err := db.Exec(schema + listenerSchema + playerSchema + progressSchema + importSchema + unlistedSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("create schema: %w", err)
 	}

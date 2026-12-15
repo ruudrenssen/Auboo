@@ -9,7 +9,7 @@ A named collection of Audiobooks built from one Library Folder. There can be sev
 _Avoid_: Collection, catalog, media
 
 **Library Folder**:
-One top-level folder of the audiobook folder given to the service, such as `Fiction/` or `Kids/`; each becomes one Library. It is the source of truth: an Audiobook exists because its files are there.
+One top-level folder of the audiobook folder given to the service, such as `Fiction/` or `Kids/`; each becomes one Library. It is the source of truth: an Audiobook exists because its files are there. An Admin can add a Library (Auboo creates its empty folder) or remove one, which only unlists it: the folder and its books stay on disk (ADR 0011).
 _Avoid_: Media folder, root, share
 
 **Audiobook**:

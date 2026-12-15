@@ -40,6 +40,9 @@ Decisions: imports land in a Library the Listener picks (ADR 0008), metube runs 
 2. **metube sidecar and the Import API** (built in PR #16). metube joins the Compose file, the library mount becomes writable for metube only, and the service gets `POST /api/imports` and `GET /api/imports`. The service sends the playlist to metube with the folder and file names from ADR 0008, follows its progress, and scans the Library when all Tracks are done. Tests run against a fake metube.
 3. **Import page** (built in PR #17). An Import page in the Web Player: paste a playlist URL, pick a Library, then see each import's progress and a link to the Audiobook when it's ready.
 
+## Managing Libraries
+An Admin adds and removes Libraries on the **Libraries** page (ADR 0011). Add creates the empty Library Folder, or lists a removed one again. Remove only unlists: the folder and its books stay on disk.
+
 ## Later: Players
 - Devices find the service by mDNS (`_auboo._tcp`, ADR 0007). This needs the service on the host network, or an mDNS reflector, so it is built and tested with the first Device.
 Each is its own git submodule (see README): iOS and Android Apps, a PWA, the LILYGO T5 e-paper Device, and the ESP8266 Device.

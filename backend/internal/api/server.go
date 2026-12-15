@@ -75,6 +75,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+Prefix+"/imports/{importId}", s.signedIn(s.getImport))
 
 	// Admins only.
+	mux.HandleFunc("POST "+Prefix+"/libraries", s.adminOnly(s.addLibrary))
+	mux.HandleFunc("GET "+Prefix+"/libraries/unlisted", s.adminOnly(s.listUnlisted))
+	mux.HandleFunc("DELETE "+Prefix+"/libraries/{libraryId}", s.adminOnly(s.removeLibrary))
 	mux.HandleFunc("POST "+Prefix+"/libraries/{libraryId}/scan", s.adminOnly(s.startScan))
 	mux.HandleFunc("GET "+Prefix+"/listeners", s.adminOnly(s.listListeners))
 	mux.HandleFunc("POST "+Prefix+"/listeners", s.adminOnly(s.createListener))

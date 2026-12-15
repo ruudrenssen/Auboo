@@ -19,7 +19,10 @@
 		<nav aria-label="Account">
 			{#if data.me.playlistImport}<a href="/import">Import</a>{/if}
 			<a href="/players">Players</a>
-			{#if data.me.admin}<a href="/listeners">Listeners</a>{/if}
+			{#if data.me.admin}
+				<a href="/libraries">Libraries</a>
+				<a href="/listeners">Listeners</a>
+			{/if}
 			<a href="/account" class="me" title="Your account">{data.me.name}</a>
 		</nav>
 	{/if}
@@ -42,7 +45,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 1rem;
+		flex-wrap: wrap;
+		gap: 0.5rem 1rem;
 	}
 	.brand {
 		font-weight: 800;
@@ -53,8 +57,16 @@
 	}
 	nav {
 		display: flex;
-		gap: 1rem;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: 0.5rem 1rem;
 		align-items: center;
+	}
+	/* An Admin who imports has five links: keep them on a phone's screen. */
+	@media (max-width: 30rem) {
+		nav {
+			gap: 0.5rem 0.75rem;
+		}
 	}
 	nav a {
 		text-decoration: none;

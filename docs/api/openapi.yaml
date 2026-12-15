@@ -436,7 +436,7 @@ paths:
                   deviceCode: { type: string, description: Secret; only the Player knows it }
                   userCode: { type: string, examples: [KDTW-MBQZ] }
                   verificationUri: { type: string, examples: [/pair] }
-                  verificationUriComplete: { type: string, examples: [/pair?code=KDTW-MBQZ] }
+                  verificationUriComplete: { type: string, examples: ["/pair?code=KDTW-MBQZ"] }
                   expiresIn: { type: integer, examples: [600] }
                   interval: { type: integer, examples: [5] }
         '400': { $ref: '#/components/responses/Invalid' }
@@ -610,6 +610,86 @@ paths:
                   libraries:
                     type: array
                     items: { $ref: '#/components/schemas/Library' }
+    post:
+      tags: [library]
+      summary: Add a Library
+      description: >-
+        Admin only (ADR 0011). Creates an empty Library Folder with this name, or
+        lists a removed (unlisted) Library Folder of that name again, then starts a
+        Scan of it.
+      operationId: addLibrary
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  maxLength: 100
+                  description: One folder name, without / or \, not starting with . @ # or $.
+      responses:
+        '201':
+          description: The Library, being scanned
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Library' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: >-
+            `exists`: a listed Library or a file has that name. `not_writable`: the
+            service may not create folders in the audiobook folder.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorBody' }
+
+  /libraries/unlisted:
+    get:
+      tags: [library]
+      summary: List removed Libraries whose folders are still on disk
+      description: Admin only (ADR 0011). Add one back with POST /libraries and its name.
+      operationId: listUnlistedLibraries
+      responses:
+        '200':
+          description: Unlisted Libraries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [libraries]
+                properties:
+                  libraries:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name]
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /libraries/{libraryId}:
+    delete:
+      tags: [library]
+      summary: Remove a Library
+      description: >-
+        Admin only (ADR 0011). Unlists the Library: Auboo forgets it and Scans skip
+        its folder, but the folder and its books stay on disk.
+      operationId: removeLibrary
+      parameters:
+        - $ref: '#/components/parameters/libraryId'
+      responses:
+        '204': { description: Unlisted }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: '`scanning`: the Library is being scanned; try again when the Scan is over.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorBody' }
 
   /libraries/{libraryId}/audiobooks:
     get:

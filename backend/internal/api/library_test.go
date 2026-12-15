@@ -91,7 +91,7 @@ func newTestAPI(t *testing.T) (*Server, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	sc := &library.Scanner{Root: root, Prober: probe.FFprobe{}, Cache: db, Sink: db}
+	sc := &library.Scanner{Root: root, Prober: probe.FFprobe{}, Cache: db, Sink: db, Unlisted: db}
 	if err := sc.ScanAll(context.Background()); err != nil {
 		t.Fatal(err)
 	}

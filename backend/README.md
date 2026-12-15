@@ -14,7 +14,7 @@ Every route except `/health`, `/setup`, `POST /session` and the two Pairing call
 | Variable | Default | Meaning |
 |---|---|---|
 | `AUBOO_LISTEN` | `:8080` | Address to listen on |
-| `AUBOO_LIBRARY_DIR` | `/library` | Folder holding the Library Folders (read-only) |
+| `AUBOO_LIBRARY_DIR` | `/library` | Folder holding the Library Folders (only written to when an Admin adds a Library) |
 | `AUBOO_DATA_DIR` | `/data` | Writable folder for the Library index and caches |
 | `AUBOO_SCAN_INTERVAL` | `30m` | How often to rescan every Library (`0` = only at start). An Admin can also start a Scan with `POST /api/v1/libraries/{id}/scan` |
 
