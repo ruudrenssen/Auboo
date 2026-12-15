@@ -72,7 +72,7 @@ docker compose exec service auboo reset-password <name>
 ```
 
 ### 7. Playlist Import (YouTube playlists)
-Compose also starts [metube](https://github.com/alexta69/metube), which downloads YouTube playlists for **Playlist Import** (ADR 0009). Each playlist becomes one Audiobook in a Library you pick, with one Track per video in playlist order (ADR 0008). Admins can always import; other Listeners need the **May import playlists** tick on the Listeners page (ADR 0010). metube has no port of its own: only the service talks to it.
+Compose also starts [metube](https://github.com/alexta69/metube), which downloads YouTube playlists for **Playlist Import** (ADR 0009). Open **Import** in the Web Player, paste a playlist link and pick a Library; the page shows each import's progress and a **Listen** button when it's done. Each playlist becomes one Audiobook in a Library you pick, with one Track per video in playlist order (ADR 0008). Admins can always import; other Listeners need the **May import playlists** tick on the Listeners page (ADR 0010). metube has no port of its own: only the service talks to it.
 
 metube writes into your audiobook folder as user 1000, so that folder must be writable by that user (`chown -R 1000:1000 /path/to/audiobooks`, or the NAS equivalent). It keeps its queue in a hidden `.metube` folder there. The service itself still only reads the folder. To turn Playlist Import off, remove the `metube` service and set `AUBOO_METUBE_URL=` (empty) in `.env`. To use a metube you already run instead, set `AUBOO_METUBE_URL` to it and copy the metube settings from `docker-compose.yml`, because the file names and folders depend on them.
 

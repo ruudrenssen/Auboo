@@ -177,7 +177,9 @@ export const setup = (name: string, password: string) =>
 export const signIn = (name: string, password: string) =>
   send<Listener>("POST", "/session", { name, password });
 export const signOut = () => send("DELETE", "/session");
-export const getMe = (f?: typeof fetch) => getJSON<Listener>("/me", f);
+/** The signed-in Listener, and whether the Web Player shows the Import page. */
+export type Me = Listener & { playlistImport: boolean };
+export const getMe = (f?: typeof fetch) => getJSON<Me>("/me", f);
 export const changePassword = (currentPassword: string, newPassword: string) =>
   send("PUT", "/me/password", { currentPassword, newPassword });
 
@@ -209,6 +211,51 @@ export const setLibraryAccess = (
 /** Lets a Listener do Playlist Imports, or not (ADR 0010). */
 export const setMayImport = (id: string, mayImport: boolean) =>
   send("PUT", `/listeners/${encodeURIComponent(id)}/import`, { mayImport });
+
+// Playlist Import (ADR 0008, ADR 0009, ADR 0010).
+
+export type ImportStatus = "starting" | "downloading" | "done" | "failed";
+export type PlaylistImport = {
+  id: string;
+  url: string;
+  libraryId: string;
+  libraryName: string;
+  listenerName: string;
+  /** The playlist's title; empty until metube has read it. */
+  title: string;
+  status: ImportStatus;
+  total: number;
+  done: number;
+  failed: number;
+  /** 0 to 1. */
+  progress: number;
+  error?: string;
+  /** Set once the Import is done and the Scan found the Audiobook. */
+  audiobookId?: string;
+  createdAt: string;
+  finishedAt: string | null;
+};
+
+export const listImports = (f?: typeof fetch) =>
+  getJSON<{ imports: PlaylistImport[] }>("/imports", f).then((r) => r.imports);
+export const startImport = (url: string, libraryId: string) =>
+  send<PlaylistImport>("POST", "/imports", { url, libraryId });
+
+/** Whether an Import is still running. */
+export const importActive = (i: PlaylistImport) =>
+  i.status === "starting" || i.status === "downloading";
+
+/** Whether text looks like a YouTube playlist link (the service checks too). */
+export function looksLikePlaylist(text: string): boolean {
+  try {
+    const u = new URL(text.trim());
+    const host = u.hostname.toLowerCase();
+    const youtube = ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"];
+    return youtube.includes(host) && /^[A-Za-z0-9_-]{2,64}$/.test(u.searchParams.get("list") ?? "");
+  } catch {
+    return false;
+  }
+}
 
 /** Passwords need at least this many characters (the service checks too). */
 export const MIN_PASSWORD_LENGTH = 8;
