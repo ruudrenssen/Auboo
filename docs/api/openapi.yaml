@@ -293,6 +293,32 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /listeners/{listenerId}/import:
+    put:
+      tags: [listeners]
+      summary: Let a Listener import playlists or not (Admin only)
+      description: |
+        Makes the Listener an Importer, who may do Playlist Imports into the Libraries they have
+        Library Access to (ADR 0010). Off for new Listeners. Admins are always Importers.
+      operationId: setMayImport
+      parameters:
+        - $ref: '#/components/parameters/listenerId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mayImport]
+              properties:
+                mayImport: { type: boolean }
+      responses:
+        '204': { description: Saved }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /pair:
     post:
       tags: [pairing]
@@ -843,7 +869,7 @@ components:
 
     Listener:
       type: object
-      required: [id, name, admin, allLibraries, createdAt]
+      required: [id, name, admin, allLibraries, mayImport, importer, createdAt]
       properties:
         id: { type: string }
         name: { type: string, examples: [Rudy] }
@@ -851,6 +877,12 @@ components:
         allLibraries:
           type: boolean
           description: Sees every Library, including new ones, without per-Library grants
+        mayImport:
+          type: boolean
+          description: The Admin ticked "May import playlists" for this Listener (ADR 0010)
+        importer:
+          type: boolean
+          description: May do Playlist Imports; true for Admins and for Listeners with `mayImport`
         createdAt: { type: string, format: date-time }
 
     Progress:

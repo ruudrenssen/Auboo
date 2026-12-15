@@ -161,6 +161,10 @@ export type Listener = {
   name: string;
   admin: boolean;
   allLibraries: boolean;
+  /** The Admin's "May import playlists" tick (ADR 0010). */
+  mayImport: boolean;
+  /** May do Playlist Imports: Admins, and Listeners with mayImport. */
+  importer: boolean;
   createdAt: string;
 };
 /** A Listener as an Admin sees them, with the Libraries they were given. */
@@ -201,6 +205,10 @@ export const setLibraryAccess = (
     allLibraries,
     libraryIds,
   });
+
+/** Lets a Listener do Playlist Imports, or not (ADR 0010). */
+export const setMayImport = (id: string, mayImport: boolean) =>
+  send("PUT", `/listeners/${encodeURIComponent(id)}/import`, { mayImport });
 
 /** Passwords need at least this many characters (the service checks too). */
 export const MIN_PASSWORD_LENGTH = 8;

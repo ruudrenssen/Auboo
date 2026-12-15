@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS listeners (
 	password_hash TEXT NOT NULL,
 	is_admin INTEGER NOT NULL DEFAULT 0,
 	created_at TEXT NOT NULL,
-	all_libraries INTEGER NOT NULL DEFAULT 0
+	all_libraries INTEGER NOT NULL DEFAULT 0,
+	may_import INTEGER NOT NULL DEFAULT 0
 );
 -- Library Access: which Libraries a Listener may see. No foreign key to
 -- libraries, so a grant survives a Library Folder that is briefly missing.
@@ -52,10 +53,15 @@ type Listener struct {
 	CreatedAt    time.Time
 	// AllLibraries gives Library Access to every Library, including new ones.
 	AllLibraries bool
+	// MayImport makes the Listener an Importer (ADR 0010); Admins always are.
+	MayImport bool
 }
 
 // SeesEveryLibrary reports whether the Listener needs no per-Library grant.
 func (l Listener) SeesEveryLibrary() bool { return l.Admin || l.AllLibraries }
+
+// IsImporter reports whether the Listener may do Playlist Imports (ADR 0010).
+func (l Listener) IsImporter() bool { return l.Admin || l.MayImport }
 
 // Session is a signed-in Web Player (ADR 0006). Only the hash of its token is kept.
 type Session struct {
@@ -67,12 +73,12 @@ type Session struct {
 	ExpiresAt  time.Time
 }
 
-const listenerCols = `id, name, password_hash, is_admin, created_at, all_libraries`
+const listenerCols = `id, name, password_hash, is_admin, created_at, all_libraries, may_import`
 
 func scanListener(row interface{ Scan(...any) error }) (Listener, error) {
 	var l Listener
 	var created string
-	if err := row.Scan(&l.ID, &l.Name, &l.PasswordHash, &l.Admin, &created, &l.AllLibraries); errors.Is(err, sql.ErrNoRows) {
+	if err := row.Scan(&l.ID, &l.Name, &l.PasswordHash, &l.Admin, &created, &l.AllLibraries, &l.MayImport); errors.Is(err, sql.ErrNoRows) {
 		return l, ErrNotFound
 	} else if err != nil {
 		return l, err
@@ -120,8 +126,8 @@ type execer interface {
 
 func insertListener(ctx context.Context, db execer, name, passwordHash string, admin bool) (Listener, error) {
 	l := Listener{ID: uuid.NewString(), Name: name, PasswordHash: passwordHash, Admin: admin, CreatedAt: time.Now().UTC().Truncate(time.Second)}
-	_, err := db.ExecContext(ctx, `INSERT INTO listeners(`+listenerCols+`) VALUES(?,?,?,?,?,?)`,
-		l.ID, l.Name, l.PasswordHash, l.Admin, l.CreatedAt.Format(time.RFC3339), l.AllLibraries)
+	_, err := db.ExecContext(ctx, `INSERT INTO listeners(`+listenerCols+`) VALUES(?,?,?,?,?,?,?)`,
+		l.ID, l.Name, l.PasswordHash, l.Admin, l.CreatedAt.Format(time.RFC3339), l.AllLibraries, l.MayImport)
 	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
 		return Listener{}, ErrNameTaken
 	}
@@ -217,13 +223,13 @@ func (s *Store) CreateSession(ctx context.Context, sess Session) error {
 // SessionListener returns a Session that has not expired at now, with its Listener.
 func (s *Store) SessionListener(ctx context.Context, tokenHash string, now time.Time) (Session, Listener, error) {
 	row := s.db.QueryRowContext(ctx, `SELECT s.token_hash, s.listener_id, s.user_agent, s.created_at, s.last_used_at, s.expires_at,
-		l.id, l.name, l.password_hash, l.is_admin, l.created_at, l.all_libraries
+		l.id, l.name, l.password_hash, l.is_admin, l.created_at, l.all_libraries, l.may_import
 		FROM sessions s JOIN listeners l ON l.id = s.listener_id WHERE s.token_hash=? AND s.expires_at > ?`, tokenHash, ts(now))
 	var sess Session
 	var l Listener
 	var created, lastUsed, expires, lCreated string
 	err := row.Scan(&sess.TokenHash, &sess.ListenerID, &sess.UserAgent, &created, &lastUsed, &expires,
-		&l.ID, &l.Name, &l.PasswordHash, &l.Admin, &lCreated, &l.AllLibraries)
+		&l.ID, &l.Name, &l.PasswordHash, &l.Admin, &lCreated, &l.AllLibraries, &l.MayImport)
 	if errors.Is(err, sql.ErrNoRows) {
 		return sess, l, ErrNotFound
 	}
@@ -257,15 +263,31 @@ func (s *Store) DeleteExpiredSessions(ctx context.Context, now time.Time) error 
 
 func ts(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 
-// migrateListeners brings a database from before Library Access up to date.
+// migrateListeners adds the columns that came after the first Listeners table:
+// all_libraries (Library Access) and may_import (Importers, ADR 0010).
 func migrateListeners(db *sql.DB) error {
-	var n int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('listeners') WHERE name='all_libraries'`).Scan(&n); err != nil {
+	for _, col := range []string{"all_libraries", "may_import"} {
+		var n int
+		if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('listeners') WHERE name=?`, col).Scan(&n); err != nil {
+			return err
+		}
+		if n == 0 {
+			if _, err := db.Exec(`ALTER TABLE listeners ADD COLUMN ` + col + ` INTEGER NOT NULL DEFAULT 0`); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// SetMayImport makes a Listener an Importer or not (ADR 0010).
+func (s *Store) SetMayImport(ctx context.Context, listenerID string, may bool) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE listeners SET may_import=? WHERE id=?`, may, listenerID)
+	if err != nil {
 		return err
 	}
-	if n == 0 {
-		_, err := db.Exec(`ALTER TABLE listeners ADD COLUMN all_libraries INTEGER NOT NULL DEFAULT 0`)
-		return err
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
 	}
 	return nil
 }

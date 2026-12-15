@@ -6,6 +6,7 @@
 		MIN_PASSWORD_LENGTH,
 		resetListenerPassword,
 		setLibraryAccess,
+		setMayImport,
 		type Listener,
 		type ListenerWithAccess
 	} from '#lib/api.ts';
@@ -63,6 +64,15 @@
 	function toggleLibrary(l: ListenerWithAccess, libraryId: string, on: boolean) {
 		const ids = l.libraryIds.filter((id) => id !== libraryId);
 		saveAccess(l, l.allLibraries, on ? [...ids, libraryId] : ids);
+	}
+
+	async function saveMayImport(l: Listener, on: boolean) {
+		try {
+			await setMayImport(l.id, on);
+			await invalidate('app:listeners');
+		} catch (err) {
+			rowMessage = { id: l.id, ok: false, text: (err as Error).message };
+		}
 	}
 
 	async function reset(e: SubmitEvent, l: Listener) {
@@ -137,6 +147,21 @@
 							<p class="muted">{l.name} doesn't see any Library yet.</p>
 						{/if}
 					{/if}
+				{/if}
+			</fieldset>
+			<fieldset class="access">
+				<legend>Playlist Import</legend>
+				{#if l.admin}
+					<p class="muted">Admins can always import playlists.</p>
+				{:else}
+					<label class="check">
+						<input
+							type="checkbox"
+							checked={l.mayImport}
+							onchange={(e) => saveMayImport(l, e.currentTarget.checked)}
+						/>
+						May import playlists, into the Libraries {l.name} sees
+					</label>
 				{/if}
 			</fieldset>
 			{#if resetting === l.id}
