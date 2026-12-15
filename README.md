@@ -71,7 +71,12 @@ Forgot the Admin password? Reset it from the host, which prints a new one and si
 docker compose exec service auboo reset-password <name>
 ```
 
-### 7. Check the scan
+### 7. Playlist Import (YouTube playlists)
+Compose also starts [metube](https://github.com/alexta69/metube), which downloads YouTube playlists for **Playlist Import** (ADR 0009). Each playlist becomes one Audiobook in a Library you pick, with one Track per video in playlist order (ADR 0008). Admins can always import; other Listeners need the **May import playlists** tick on the Listeners page (ADR 0010). metube has no port of its own: only the service talks to it.
+
+metube writes into your audiobook folder as user 1000, so that folder must be writable by that user (`chown -R 1000:1000 /path/to/audiobooks`, or the NAS equivalent). It keeps its queue in a hidden `.metube` folder there. The service itself still only reads the folder. To turn Playlist Import off, remove the `metube` service and set `AUBOO_METUBE_URL=` (empty) in `.env`. To use a metube you already run instead, set `AUBOO_METUBE_URL` to it and copy the metube settings from `docker-compose.yml`, because the file names and folders depend on them.
+
+### 8. Check the scan
 ```sh
 docker compose logs service | grep "scan finished"   # one line per Library, with its Audiobook count
 ```
@@ -84,6 +89,7 @@ New files are picked up every 30 minutes (`AUBOO_SCAN_INTERVAL`), or at once wit
 - **Port 8080 in use:** change `AUBOO_PORT` in `.env`.
 - **Windows paths:** use forward slashes, such as `C:/Users/you/Audiobooks`.
 - **Synology:** use the real share path, such as `/volume1/audiobooks`; `@eaDir` folders are skipped.
+- **Playlist Import fails with "metube could not be reached":** check `docker compose logs metube`. If imports end with permission errors, the audiobook folder isn't writable by user 1000.
 - **After pulling new code:** run `docker compose up -d --build` again.
 
 ### Without Docker (for development)
