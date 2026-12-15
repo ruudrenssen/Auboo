@@ -27,6 +27,8 @@ const (
 	SessionLifetime = 90 * 24 * time.Hour
 	// sessionRenewAfter is how often a used Session's expiry is moved forward.
 	sessionRenewAfter = 24 * time.Hour
+	// playerTouchAfter is how often a Paired Player's "last used" time is updated.
+	playerTouchAfter = 10 * time.Minute
 	// MinPasswordLength and MaxPasswordBytes bound new passwords. bcrypt only reads 72 bytes.
 	MinPasswordLength = 8
 	MaxPasswordBytes  = 72
@@ -89,10 +91,12 @@ type ctxKey int
 
 const listenerKey ctxKey = 0
 
-// caller is who made a request.
+// caller is who made a request: a Listener, through a Session (a Web Player)
+// or through a Paired Player's token.
 type caller struct {
 	Listener store.Listener
-	Session  store.Session
+	Session  store.Session // empty for a Paired Player
+	Player   *store.Player // nil for a Session
 }
 
 func callerFrom(ctx context.Context) (caller, bool) {
@@ -128,11 +132,13 @@ func (s *Server) authenticate(w http.ResponseWriter, r *http.Request) (caller, b
 		return caller{}, false
 	}
 	now := s.now()
-	sess, l, err := s.Store.SessionListener(r.Context(), HashToken(tok), now)
+	hash := HashToken(tok)
+	sess, l, err := s.Store.SessionListener(r.Context(), hash, now)
+	if errors.Is(err, store.ErrNotFound) {
+		return s.authenticatePlayer(r, hash, now)
+	}
 	if err != nil {
-		if !errors.Is(err, store.ErrNotFound) {
-			s.logger().Error("look up session", "err", err)
-		}
+		s.logger().Error("look up session", "err", err)
 		return caller{}, false
 	}
 	if now.Sub(sess.LastUsedAt) >= sessionRenewAfter {
@@ -144,6 +150,24 @@ func (s *Server) authenticate(w http.ResponseWriter, r *http.Request) (caller, b
 		}
 	}
 	return caller{Listener: l, Session: sess}, true
+}
+
+// authenticatePlayer looks up a Paired Player's token (ADR 0003).
+func (s *Server) authenticatePlayer(r *http.Request, hash string, now time.Time) (caller, bool) {
+	p, l, err := s.Store.PlayerListener(r.Context(), hash)
+	if err != nil {
+		if !errors.Is(err, store.ErrNotFound) {
+			s.logger().Error("look up player", "err", err)
+		}
+		return caller{}, false
+	}
+	if now.Sub(p.LastUsedAt) >= playerTouchAfter {
+		p.LastUsedAt = now
+		if err := s.Store.TouchPlayer(r.Context(), p.ID, now); err != nil {
+			s.logger().Error("touch player", "err", err)
+		}
+	}
+	return caller{Listener: l, Player: &p}, true
 }
 
 // signedIn wraps a handler that needs a signed-in Listener.

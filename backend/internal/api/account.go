@@ -129,9 +129,17 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, l store.Li
 	writeJSON(w, status, toListenerJSON(l))
 }
 
-// signOut ends the caller's Session.
+// signOut ends the caller's Session. For a Paired Player, it Unpairs itself.
 func (s *Server) signOut(w http.ResponseWriter, r *http.Request) {
 	c, _ := callerFrom(r.Context())
+	if c.Player != nil {
+		if err := s.Store.DeletePlayer(r.Context(), c.Listener.ID, c.Player.ID); err != nil {
+			s.internalError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	if err := s.Store.DeleteSession(r.Context(), c.Session.TokenHash); err != nil {
 		s.internalError(w, err)
 		return

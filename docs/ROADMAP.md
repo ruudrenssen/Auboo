@@ -30,7 +30,7 @@ Decisions: first Admin via Setup (ADR 0005), Web Player Sessions (ADR 0006), Pai
 
 1. **Listeners and signing in** (built in PR #9). Setup, sign in and out, change password, `auboo reset-password`. Every API route needs a Session or a Player token. The Admin adds and removes Listeners and resets their passwords.
 2. **Library Access** (built in PR #10). The Admin ticks Libraries per Listener, or turns on "All Libraries, including new ones". The API only lists and serves what the Listener may see; anything else is a 404.
-3. **Pairing.** Device authorization flow (RFC 8628) with a Pairing Code and QR code, the Players waiting nearby list, mDNS announcement, and a "Your Players" page to rename, Unpair or sign out. A Go test client stands in for an App and a Device.
+3. **Pairing** (built in PR #11). Device authorization flow (RFC 8628) with a Pairing Code and QR code link, the Players waiting nearby list, and a "Your Players" page to rename, Unpair or sign out. Tests drive a fake App and Device. The mDNS announcement moved to the Device work below: inside Docker's default network, multicast doesn't reach the home network, so it needs host networking, which is best set up and tested together with a real Device.
 4. **Position follows the Listener.** Position is saved per Listener and Audiobook (latest save wins), with a "Continue listening" row. Positions in a browser's `localStorage` are uploaded on first sign-in. Playback speed stays per Player.
 
 ## Milestone 4: Playlist Import
@@ -38,4 +38,5 @@ Decisions: first Admin via Setup (ADR 0005), Web Player Sessions (ADR 0006), Pai
 - metube (github.com/alexta69/metube) downloads it into a Library Folder, and the next Scan turns it into an Audiobook.
 
 ## Later: Players
+- Devices find the service by mDNS (`_auboo._tcp`, ADR 0007). This needs the service on the host network, or an mDNS reflector, so it is built and tested with the first Device.
 Each is its own git submodule (see README): iOS and Android Apps, a PWA, the LILYGO T5 e-paper Device, and the ESP8266 Device.

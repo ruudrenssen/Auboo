@@ -41,11 +41,19 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+Prefix+"/setup", s.getSetup)
 	mux.HandleFunc("POST "+Prefix+"/setup", s.setup)
 	mux.HandleFunc("POST "+Prefix+"/session", s.signIn)
+	// An App or Device asks to pair, then collects its token (ADR 0003).
+	mux.HandleFunc("POST "+Prefix+"/pair", s.startPairing)
+	mux.HandleFunc("POST "+Prefix+"/pair/token", s.pairingToken)
 
 	// Any signed-in Listener.
 	mux.HandleFunc("DELETE "+Prefix+"/session", s.signedIn(s.signOut))
 	mux.HandleFunc("GET "+Prefix+"/me", s.signedIn(s.getMe))
 	mux.HandleFunc("PUT "+Prefix+"/me/password", s.signedIn(s.changePassword))
+	mux.HandleFunc("GET "+Prefix+"/pair/waiting", s.signedIn(s.waitingNearby))
+	mux.HandleFunc("POST "+Prefix+"/pair/confirm", s.signedIn(s.confirmPairing))
+	mux.HandleFunc("GET "+Prefix+"/players", s.signedIn(s.listPlayers))
+	mux.HandleFunc("PATCH "+Prefix+"/players/{playerId}", s.signedIn(s.renamePlayer))
+	mux.HandleFunc("DELETE "+Prefix+"/players/{playerId}", s.signedIn(s.removePlayer))
 	mux.HandleFunc("GET "+Prefix+"/libraries", s.signedIn(s.listLibraries))
 	mux.HandleFunc("GET "+Prefix+"/libraries/{libraryId}/audiobooks", s.signedIn(s.listAudiobooks))
 	mux.HandleFunc("GET "+Prefix+"/libraries/{libraryId}/series", s.signedIn(s.listSeries))

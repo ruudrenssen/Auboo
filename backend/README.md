@@ -9,7 +9,7 @@ curl localhost:8080/api/v1/health
 go run ./cmd/auboo reset-password <name>   # new random password for a Listener
 ```
 
-Every route except `/health`, `/setup` and `POST /session` needs a signed-in Listener: the Web Player's `auboo_session` cookie (HttpOnly, SameSite=Lax, 90 days, renewed daily while used; ADR 0006), or the same token as `Authorization: Bearer`. Only a SHA-256 of each token is stored; passwords are bcrypt hashes. After 10 wrong passwords from one address in 15 minutes, sign-in from it waits. Admin routes (`/listeners`, Scans) answer 403 to other Listeners. A Listener only sees Libraries they have Library Access to (or all, with `allLibraries`); anything in another Library answers 404, so it doesn't reveal that it exists. Admins see every Library.
+Every route except `/health`, `/setup`, `POST /session` and the two Pairing calls an App or Device makes needs a signed-in Listener: the Web Player's `auboo_session` cookie (HttpOnly, SameSite=Lax, 90 days, renewed daily while used; ADR 0006), or a token as `Authorization: Bearer` (a Session's, or a Paired Player's own). Only a SHA-256 of each token is stored; passwords are bcrypt hashes. After 10 wrong passwords from one address in 15 minutes, sign-in from it waits. Admin routes (`/listeners`, Scans) answer 403 to other Listeners. A Listener only sees Libraries they have Library Access to (or all, with `allLibraries`); anything in another Library answers 404, so it doesn't reveal that it exists. Admins see every Library.
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -17,6 +17,17 @@ Every route except `/health`, `/setup` and `POST /session` needs a signed-in Lis
 | `AUBOO_LIBRARY_DIR` | `/library` | Folder holding the Library Folders (read-only) |
 | `AUBOO_DATA_DIR` | `/data` | Writable folder for the Library index and caches |
 | `AUBOO_SCAN_INTERVAL` | `30m` | How often to rescan every Library (`0` = only at start). An Admin can also start a Scan with `POST /api/v1/libraries/{id}/scan` |
+
+## Pairing an App or Device
+
+Apps and Devices never ask for a password (ADR 0003). They follow the OAuth device authorization grant (RFC 8628):
+
+1. `POST /api/v1/pair` with `{"name": "Auboo e-paper 3F2A", "kind": "device", "hasScreen": false}` returns a secret `deviceCode`, a Pairing Code such as `KDTW-MBQZ`, and `verificationUriComplete` (`/pair?code=KDTW-MBQZ`) for a QR code.
+2. A Player with a screen shows the code. A Device without one appears under **Players waiting nearby** on the Web Player's Pair page for 5 minutes (ADR 0007).
+3. The Player polls `POST /api/v1/pair/token` with `{"deviceCode": …}` every 5 seconds. It gets `202` until a Listener confirms, then `200` with its own `token` (only once), or `410` after 10 minutes.
+4. From then on it sends `Authorization: Bearer <token>`. Unpairing it under **Your Players** cancels just that token.
+
+Only the hashes of device codes and tokens are stored. `internal/api/pair_test.go` drives a fake App and Device through these steps.
 
 ## How the scanner reads the Library
 
