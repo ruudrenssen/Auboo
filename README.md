@@ -90,6 +90,7 @@ New files are picked up every 30 minutes (`AUBOO_SCAN_INTERVAL`), or at once wit
 - **Windows paths:** use forward slashes, such as `C:/Users/you/Audiobooks`.
 - **Synology:** use the real share path, such as `/volume1/audiobooks`; `@eaDir` folders are skipped.
 - **Playlist Import fails with "metube could not be reached":** check `docker compose logs metube`. If imports end with permission errors, the audiobook folder isn't writable by user 1000.
+- **"Permission denied: '/tmp/metube/…'" after the first version of Playlist Import:** metube used to create its folders as root. Update, then run `sudo chown -R 1000:1000 /path/to/audiobooks/.metube` once (or delete that folder) and `docker compose up -d`.
 - **After pulling new code:** run `docker compose up -d --build` again.
 
 ### Without Docker (for development)
