@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { ApiError, getMe, getSetup, type Listener } from '#lib/api.ts';
+import { ApiError, getMe, getSetup, type Me } from '#lib/api.ts';
 import { player } from '#lib/player.svelte.ts';
 import { adoptOldPositions, setListener } from '#lib/positions.ts';
 import type { LayoutLoad } from './$types';
@@ -14,7 +14,7 @@ const OPEN = ['/setup', '/signin'];
 // Setup while no Listener exists yet (ADR 0005), otherwise the sign-in page.
 export const load: LayoutLoad = async ({ fetch, url, depends }) => {
 	depends('app:me');
-	let me: Listener | null = null;
+	let me: Me | null = null;
 	try {
 		me = await getMe(fetch);
 	} catch (e) {

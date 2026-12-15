@@ -17,6 +17,7 @@
 	<a class="brand" href="/">Auboo</a>
 	{#if data.me}
 		<nav aria-label="Account">
+			{#if data.me.playlistImport}<a href="/import">Import</a>{/if}
 			<a href="/players">Players</a>
 			{#if data.me.admin}<a href="/listeners">Listeners</a>{/if}
 			<a href="/account" class="me" title="Your account">{data.me.name}</a>
