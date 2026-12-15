@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ruudrenssen/auboo/backend/internal/cover"
+	"github.com/ruudrenssen/auboo/backend/internal/importer"
 	"github.com/ruudrenssen/auboo/backend/internal/library"
 	"github.com/ruudrenssen/auboo/backend/internal/store"
 )
@@ -25,6 +26,8 @@ type Server struct {
 	Covers  *cover.Cache
 	// Transcoder runs ffmpeg for Streams in formats other than the original.
 	Transcoder *Transcoder
+	// Importer runs Playlist Imports; nil when no metube is set up (ADR 0009).
+	Importer *importer.Importer
 	// Ctx bounds background work started by requests, such as a Scan.
 	Ctx context.Context
 	// Now returns the current time; nil means time.Now. Tests set it.
@@ -65,6 +68,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}/progress", s.signedIn(s.getProgress))
 	mux.HandleFunc("PUT "+Prefix+"/audiobooks/{audiobookId}/progress", s.signedIn(s.saveProgress))
 	mux.HandleFunc("GET "+Prefix+"/me/continue", s.signedIn(s.continueListening))
+
+	// Importers (ADR 0010); a 404 for everyone else, or without metube.
+	mux.HandleFunc("GET "+Prefix+"/imports", s.signedIn(s.listImports))
+	mux.HandleFunc("POST "+Prefix+"/imports", s.signedIn(s.startImport))
+	mux.HandleFunc("GET "+Prefix+"/imports/{importId}", s.signedIn(s.getImport))
 
 	// Admins only.
 	mux.HandleFunc("POST "+Prefix+"/libraries/{libraryId}/scan", s.adminOnly(s.startScan))

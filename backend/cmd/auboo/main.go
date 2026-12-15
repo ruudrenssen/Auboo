@@ -17,6 +17,7 @@ import (
 	"github.com/ruudrenssen/auboo/backend/internal/api"
 	"github.com/ruudrenssen/auboo/backend/internal/config"
 	"github.com/ruudrenssen/auboo/backend/internal/cover"
+	"github.com/ruudrenssen/auboo/backend/internal/importer"
 	"github.com/ruudrenssen/auboo/backend/internal/library"
 	"github.com/ruudrenssen/auboo/backend/internal/probe"
 	"github.com/ruudrenssen/auboo/backend/internal/store"
@@ -62,10 +63,21 @@ func run(log *slog.Logger) error {
 	go scanner.Run(ctx, cfg.ScanInterval)
 	go dropExpiredSessions(ctx, db, log)
 
+	var imports *importer.Importer
+	if cfg.MetubeURL != "" {
+		imports = &importer.Importer{
+			Metube: &importer.Client{Base: cfg.MetubeURL}, Store: db, Root: cfg.LibraryDir,
+			Scan: scanner.ScanLibrary, Scanning: scanner.IsScanning, Log: log,
+		}
+		go imports.Run(ctx)
+		log.Info("playlist import on", "metube", cfg.MetubeURL)
+	}
+
 	handler := (&api.Server{
 		Version: version, Log: log, Store: db, Scanner: scanner, Ctx: ctx,
 		Covers:     &cover.Cache{Dir: filepath.Join(cfg.DataDir, "covers")},
 		Transcoder: api.NewTranscoder(runtime.NumCPU()),
+		Importer:   imports,
 	}).Handler()
 	srv := &http.Server{
 		Addr:              cfg.Listen,

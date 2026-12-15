@@ -25,6 +25,8 @@ tags:
   - name: pairing
   - name: library
   - name: listening
+  - name: imports
+    description: Playlist Import (ADR 0008, ADR 0009, ADR 0010)
 
 paths:
   /health:
@@ -135,7 +137,15 @@ paths:
           description: The caller
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Listener' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Listener'
+                  - type: object
+                    required: [playlistImport]
+                    properties:
+                      playlistImport:
+                        type: boolean
+                        description: Playlist Import is set up and the caller is an Importer, so the Web Player shows the Import page
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   /me/password:
@@ -317,6 +327,79 @@ paths:
         '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /imports:
+    get:
+      tags: [imports]
+      summary: List Playlist Imports
+      description: |
+        The caller's 50 latest Playlist Imports, newest first; an Admin sees everyone's.
+        Answers 404 when the caller is not an Importer or Playlist Import is off (ADR 0009, ADR 0010).
+      operationId: listImports
+      responses:
+        '200':
+          description: Imports
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [imports]
+                properties:
+                  imports:
+                    type: array
+                    items: { $ref: '#/components/schemas/Import' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [imports]
+      summary: Start a Playlist Import
+      description: |
+        Hands a YouTube playlist to metube, which downloads it into a new Audiobook folder in the
+        Library, named after the playlist (ADR 0008). Any YouTube link with `list=` works, such as
+        a video opened from a playlist. The Import starts in `starting` and moves on in the
+        background; when it is `done`, the Library has been scanned and `audiobookId` is set.
+      operationId: startImport
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url, libraryId]
+              properties:
+                url: { type: string, examples: ['https://www.youtube.com/playlist?list=PL0123456789'] }
+                libraryId:
+                  type: string
+                  description: A Library the caller has Library Access to
+      responses:
+        '202':
+          description: Started
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Import' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /imports/{importId}:
+    get:
+      tags: [imports]
+      summary: Get one Playlist Import
+      description: Only the Listener who started it, or an Admin, can read it.
+      operationId: getImport
+      parameters:
+        - name: importId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: The Import
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Import' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /pair:
@@ -884,6 +967,47 @@ components:
           type: boolean
           description: May do Playlist Imports; true for Admins and for Listeners with `mayImport`
         createdAt: { type: string, format: date-time }
+
+    Import:
+      type: object
+      description: A Playlist Import (ADR 0008)
+      required: [id, url, libraryId, libraryName, listenerName, title, status, total, done, failed, progress, createdAt, finishedAt]
+      properties:
+        id: { type: string }
+        url:
+          type: string
+          description: The playlist, as https://www.youtube.com/playlist?list=…
+        libraryId: { type: string }
+        libraryName: { type: string }
+        listenerName:
+          type: string
+          description: Who started it
+        title:
+          type: string
+          description: The playlist's title; empty until metube has read it
+        status:
+          type: string
+          enum: [starting, downloading, done, failed]
+          description: |
+            `starting`: reading the playlist. `downloading`: metube is fetching the Tracks.
+            `done`: the Audiobook is in the Library (some Tracks may have failed, see `error`).
+            `failed`: nothing could be imported, see `error`.
+        total: { type: integer, description: Tracks in the playlist }
+        done: { type: integer, description: Tracks downloaded }
+        failed: { type: integer, description: Tracks metube could not download }
+        progress:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: How far the whole Import is
+        error:
+          type: string
+          description: What went wrong, for a failed Import or a done one with failed Tracks
+        audiobookId:
+          type: string
+          description: The new Audiobook, once the Import is done and the Scan found it
+        createdAt: { type: string, format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
 
     Progress:
       type: object

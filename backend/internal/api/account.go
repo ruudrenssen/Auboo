@@ -154,7 +154,11 @@ func (s *Server) signOut(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) getMe(w http.ResponseWriter, r *http.Request) {
 	c, _ := callerFrom(r.Context())
-	writeJSON(w, http.StatusOK, toListenerJSON(c.Listener))
+	writeJSON(w, http.StatusOK, struct {
+		listenerJSON
+		// PlaylistImport: the Web Player shows the Import page (ADR 0009, ADR 0010).
+		PlaylistImport bool `json:"playlistImport"`
+	}{toListenerJSON(c.Listener), s.Importer != nil && c.Listener.IsImporter()})
 }
 
 // changePassword lets a Listener change their own password. Their other

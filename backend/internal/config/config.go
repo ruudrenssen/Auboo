@@ -17,6 +17,8 @@ type Config struct {
 	DataDir string
 	// ScanInterval is how often every Library is rescanned; 0 scans only at start.
 	ScanInterval time.Duration
+	// MetubeURL is the metube that does Playlist Imports (ADR 0009); empty turns them off.
+	MetubeURL string
 }
 
 // FromEnv builds a Config from AUBOO_* environment variables, with defaults
@@ -29,6 +31,7 @@ func FromEnv(getenv func(string) string) (Config, error) {
 		Listen:     envOr(getenv, "AUBOO_LISTEN", ":8080"),
 		LibraryDir: envOr(getenv, "AUBOO_LIBRARY_DIR", "/library"),
 		DataDir:    envOr(getenv, "AUBOO_DATA_DIR", "/data"),
+		MetubeURL:  getenv("AUBOO_METUBE_URL"),
 	}
 	interval := envOr(getenv, "AUBOO_SCAN_INTERVAL", "30m")
 	d, err := time.ParseDuration(interval)
