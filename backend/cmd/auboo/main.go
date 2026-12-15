@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
@@ -49,6 +50,15 @@ func run(log *slog.Logger) error {
 
 	if err := os.MkdirAll(cfg.DataDir, 0o755); err != nil {
 		return err
+	}
+	// A missing audiobook folder is created, so a new install starts with an
+	// empty one instead of failing every Scan. A read-only mount only warns.
+	if _, err := os.Stat(cfg.LibraryDir); errors.Is(err, fs.ErrNotExist) {
+		if err := os.MkdirAll(cfg.LibraryDir, 0o755); err != nil {
+			log.Warn("audiobook folder is missing and can't be created", "dir", cfg.LibraryDir, "err", err)
+		} else {
+			log.Info("created the audiobook folder", "dir", cfg.LibraryDir)
+		}
 	}
 	db, err := store.Open(filepath.Join(cfg.DataDir, "auboo.db"))
 	if err != nil {

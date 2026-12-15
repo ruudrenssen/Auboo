@@ -53,6 +53,8 @@ AUBOO_LIBRARY=/path/to/audiobooks
 AUBOO_PORT=8080
 ```
 
+Without `AUBOO_LIBRARY` (or without a `.env` at all), Compose uses the `audiobooks/` folder in this repository, which starts empty: add Libraries from the Web Player's **Libraries** page, or put folders in it. If the folder `AUBOO_LIBRARY` names doesn't exist yet, the service creates it at start.
+
 ### 5. Build and start
 ```sh
 docker compose up -d --build

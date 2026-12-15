@@ -1,1 +1,4 @@
 .env
+# Your books, when AUBOO_LIBRARY is not set in .env
+audiobooks/*
+!audiobooks/.gitkeep

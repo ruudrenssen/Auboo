@@ -11,7 +11,7 @@ import (
 type Config struct {
 	// Listen is the address the HTTP server binds to, such as ":8080".
 	Listen string
-	// LibraryDir is the folder that holds the Library Folders, mounted read-only.
+	// LibraryDir is the folder that holds the Library Folders; created at start if missing.
 	LibraryDir string
 	// DataDir is a writable folder for the Library index and caches.
 	DataDir string
