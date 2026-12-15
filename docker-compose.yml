@@ -1,5 +1,6 @@
 # Auboo: the service plus the Web Player (ADR 0001), and metube for Playlist Import (ADR 0009).
-# Set AUBOO_LIBRARY to the folder that holds your Library Folders, then: docker compose up -d
+# Set AUBOO_LIBRARY in .env to the folder that holds your Library Folders, then: docker compose up -d
+# Without it, the audiobooks/ folder next to this file is used.
 # The Web Player is then at http://<host>:${AUBOO_PORT:-8080}
 services:
   service:
@@ -12,7 +13,7 @@ services:
     volumes:
       # Writable so an Admin can add a Library (the service creates its empty
       # folder, nothing else; ADR 0011). Add :ro to forbid that; metube still writes.
-      - ${AUBOO_LIBRARY:?set AUBOO_LIBRARY to your audiobook folder}:/library
+      - ${AUBOO_LIBRARY:-./audiobooks}:/library
       - auboo-data:/data
 
   web:
@@ -46,7 +47,7 @@ services:
       TEMP_DIR: /tmp/metube
       STATE_DIR: /library/.metube
     volumes:
-      - ${AUBOO_LIBRARY}:/library
+      - ${AUBOO_LIBRARY:-./audiobooks}:/library
 
 volumes:
   auboo-data:
