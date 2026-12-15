@@ -47,8 +47,17 @@ func tone(t *testing.T, path string, tags ...string) {
 }
 
 // newTestServer builds a real Library on disk, scans it with ffprobe and
-// returns an API server over it.
+// returns an API server over it where every request is made by an Admin.
 func newTestServer(t *testing.T) (*httptest.Server, string) {
+	s, root := newTestAPI(t)
+	srv := httptest.NewServer(asAdmin(t, s.Store, s.Handler()))
+	t.Cleanup(srv.Close)
+	return srv, root
+}
+
+// newTestAPI builds a real Library on disk (Libraries Fiction and Kids), scans
+// it with ffprobe and returns an API server over it, without any Listener.
+func newTestAPI(t *testing.T) (*Server, string) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("ffmpeg not installed")
 	}
@@ -86,11 +95,8 @@ func newTestServer(t *testing.T) (*httptest.Server, string) {
 	if err := sc.ScanAll(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	h := (&Server{Version: "test", Store: db, Scanner: sc,
-		Covers: &cover.Cache{Dir: filepath.Join(data, "covers")}}).Handler()
-	srv := httptest.NewServer(asAdmin(t, db, h))
-	t.Cleanup(srv.Close)
-	return srv, root
+	return &Server{Version: "test", Store: db, Scanner: sc,
+		Covers: &cover.Cache{Dir: filepath.Join(data, "covers")}}, root
 }
 
 func getJSON(t *testing.T, url string, v any) int {

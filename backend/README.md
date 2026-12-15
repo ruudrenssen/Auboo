@@ -9,7 +9,7 @@ curl localhost:8080/api/v1/health
 go run ./cmd/auboo reset-password <name>   # new random password for a Listener
 ```
 
-Every route except `/health`, `/setup` and `POST /session` needs a signed-in Listener: the Web Player's `auboo_session` cookie (HttpOnly, SameSite=Lax, 90 days, renewed daily while used; ADR 0006), or the same token as `Authorization: Bearer`. Only a SHA-256 of each token is stored; passwords are bcrypt hashes. After 10 wrong passwords from one address in 15 minutes, sign-in from it waits. Admin routes (`/listeners`, Scans) answer 403 to other Listeners.
+Every route except `/health`, `/setup` and `POST /session` needs a signed-in Listener: the Web Player's `auboo_session` cookie (HttpOnly, SameSite=Lax, 90 days, renewed daily while used; ADR 0006), or the same token as `Authorization: Bearer`. Only a SHA-256 of each token is stored; passwords are bcrypt hashes. After 10 wrong passwords from one address in 15 minutes, sign-in from it waits. Admin routes (`/listeners`, Scans) answer 403 to other Listeners. A Listener only sees Libraries they have Library Access to (or all, with `allLibraries`); anything in another Library answers 404, so it doesn't reveal that it exists. Admins see every Library.
 
 | Variable | Default | Meaning |
 |---|---|---|

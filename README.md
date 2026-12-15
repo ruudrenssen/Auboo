@@ -63,7 +63,7 @@ Use `--build` while the repository is private: the `ghcr.io` images are private 
 ### 6. Open the Web Player and create the Admin
 <http://localhost:8080>, or `http://<host-ip>:8080` from another device on your network.
 
-The first visit shows **Setup**: pick a name and password for the Admin (ADR 0005). The Admin adds the other Listeners under **Listeners**. An existing install shows Setup once after updating to this version. Every Player now needs to be signed in; a browser stays signed in for 90 days while it is used (ADR 0006).
+The first visit shows **Setup**: pick a name and password for the Admin (ADR 0005). The Admin adds the other Listeners under **Listeners**, and ticks which Libraries each one sees (Library Access). A new Listener sees no Library until then. An existing install shows Setup once after updating to this version. Every Player now needs to be signed in; a browser stays signed in for 90 days while it is used (ADR 0006).
 
 Forgot the Admin password? Reset it from the host, which prints a new one and signs that Listener out everywhere:
 

@@ -61,6 +61,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST "+Prefix+"/listeners", s.adminOnly(s.createListener))
 	mux.HandleFunc("DELETE "+Prefix+"/listeners/{listenerId}", s.adminOnly(s.deleteListener))
 	mux.HandleFunc("PUT "+Prefix+"/listeners/{listenerId}/password", s.adminOnly(s.resetPassword))
+	mux.HandleFunc("PUT "+Prefix+"/listeners/{listenerId}/access", s.adminOnly(s.setLibraryAccess))
 
 	mux.HandleFunc(Prefix+"/", s.notFound)
 	return sameSite(mux)

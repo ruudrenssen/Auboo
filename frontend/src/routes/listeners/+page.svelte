@@ -5,7 +5,9 @@
 		deleteListener,
 		MIN_PASSWORD_LENGTH,
 		resetListenerPassword,
-		type Listener
+		setLibraryAccess,
+		type Listener,
+		type ListenerWithAccess
 	} from '#lib/api.ts';
 	import type { PageProps } from './$types';
 
@@ -48,6 +50,21 @@
 		}
 	}
 
+	// Library Access is saved as soon as a box is ticked.
+	async function saveAccess(l: ListenerWithAccess, all: boolean, ids: string[]) {
+		try {
+			await setLibraryAccess(l.id, all, ids);
+			await invalidate('app:listeners');
+		} catch (err) {
+			rowMessage = { id: l.id, ok: false, text: (err as Error).message };
+		}
+	}
+
+	function toggleLibrary(l: ListenerWithAccess, libraryId: string, on: boolean) {
+		const ids = l.libraryIds.filter((id) => id !== libraryId);
+		saveAccess(l, l.allLibraries, on ? [...ids, libraryId] : ids);
+	}
+
 	async function reset(e: SubmitEvent, l: Listener) {
 		e.preventDefault();
 		try {
@@ -88,6 +105,40 @@
 					{/if}
 				</div>
 			</div>
+			<fieldset class="access">
+				<legend>Library Access</legend>
+				{#if l.admin}
+					<p class="muted">Admins see every Library.</p>
+				{:else}
+					<label class="check">
+						<input
+							type="checkbox"
+							checked={l.allLibraries}
+							onchange={(e) => saveAccess(l, e.currentTarget.checked, l.libraryIds)}
+						/>
+						All Libraries, including new ones
+					</label>
+					{#if !l.allLibraries}
+						<div class="libraries">
+							{#each data.libraries as lib (lib.id)}
+								<label class="check">
+									<input
+										type="checkbox"
+										checked={l.libraryIds.includes(lib.id)}
+										onchange={(e) => toggleLibrary(l, lib.id, e.currentTarget.checked)}
+									/>
+									{lib.name}
+								</label>
+							{:else}
+								<p class="muted">There are no Libraries yet.</p>
+							{/each}
+						</div>
+						{#if l.libraryIds.length === 0}
+							<p class="muted">{l.name} doesn't see any Library yet.</p>
+						{/if}
+					{/if}
+				{/if}
+			</fieldset>
 			{#if resetting === l.id}
 				<form class="reset" onsubmit={(e) => reset(e, l)}>
 					<label class="field">
@@ -106,7 +157,10 @@
 
 <form class="card add" onsubmit={add}>
 	<h2>Add a Listener</h2>
-	<p class="muted">Give them this name and password. They can change the password on their account page.</p>
+	<p class="muted">
+		Give them this name and password. They can change the password on their account page. A new
+		Listener sees no Library until you tick some above.
+	</p>
 	<label class="field">
 		Name
 		<input bind:value={name} autocomplete="off" maxlength="40" required />
@@ -117,7 +171,7 @@
 	</label>
 	<label class="check">
 		<input type="checkbox" bind:checked={admin} />
-		Admin: can manage Listeners and start Scans
+		Admin: sees every Library, manages Listeners and starts Scans
 	</label>
 	{#if addError}<p class="error" role="alert">{addError}</p>{/if}
 	<button class="button primary" disabled={busy}>Add Listener</button>
@@ -159,5 +213,28 @@
 	}
 	.add {
 		max-width: 40rem;
+	}
+	.access {
+		border: none;
+		border-top: 1px solid var(--line);
+		margin: 1rem 0 0;
+		padding: 0.75rem 0 0;
+	}
+	.access legend {
+		font-size: 0.85rem;
+		color: var(--muted);
+		padding: 0 0.5rem 0 0;
+	}
+	.access .check {
+		margin-bottom: 0.4rem;
+	}
+	.access p {
+		margin: 0.25rem 0 0;
+	}
+	.libraries {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 1.25rem;
+		padding-left: 1.6rem;
 	}
 </style>

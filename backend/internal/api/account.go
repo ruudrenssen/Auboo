@@ -12,14 +12,21 @@ import (
 
 // listenerJSON is a Listener as the API shows it. The password hash never leaves the service.
 type listenerJSON struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	Admin     bool      `json:"admin"`
-	CreatedAt time.Time `json:"createdAt"`
+	ID           string    `json:"id"`
+	Name         string    `json:"name"`
+	Admin        bool      `json:"admin"`
+	AllLibraries bool      `json:"allLibraries"`
+	CreatedAt    time.Time `json:"createdAt"`
 }
 
 func toListenerJSON(l store.Listener) listenerJSON {
-	return listenerJSON{ID: l.ID, Name: l.Name, Admin: l.Admin, CreatedAt: l.CreatedAt}
+	return listenerJSON{ID: l.ID, Name: l.Name, Admin: l.Admin, AllLibraries: l.AllLibraries, CreatedAt: l.CreatedAt}
+}
+
+// listenerWithAccessJSON is a Listener as the Admin sees them, with their Library Access.
+type listenerWithAccessJSON struct {
+	listenerJSON
+	LibraryIDs []string `json:"libraryIds"`
 }
 
 // readJSON decodes a small JSON body, writing a 400 when it is not valid.
@@ -177,9 +184,14 @@ func (s *Server) listListeners(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, err)
 		return
 	}
-	out := make([]listenerJSON, 0, len(ls))
+	access, err := s.Store.LibraryAccess(r.Context())
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	out := make([]listenerWithAccessJSON, 0, len(ls))
 	for _, l := range ls {
-		out = append(out, toListenerJSON(l))
+		out = append(out, listenerWithAccessJSON{toListenerJSON(l), orEmpty(access[l.ID])})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"listeners": out})
 }
@@ -258,6 +270,37 @@ func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
 		keep = c.Session.TokenHash
 	}
 	switch err := s.Store.SetPassword(r.Context(), id, hash, keep); {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, "not_found", "No such Listener")
+	case err != nil:
+		s.internalError(w, err)
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// setLibraryAccess lets an Admin choose which Libraries a Listener sees.
+func (s *Server) setLibraryAccess(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		AllLibraries bool     `json:"allLibraries"`
+		LibraryIDs   []string `json:"libraryIds"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	for _, id := range body.LibraryIDs {
+		ok, err := s.Store.LibraryExists(r.Context(), id)
+		if err != nil {
+			s.internalError(w, err)
+			return
+		}
+		if !ok {
+			writeError(w, http.StatusBadRequest, "invalid", "No such Library: "+id)
+			return
+		}
+	}
+	id := r.PathValue("listenerId")
+	switch err := s.Store.SetLibraryAccess(r.Context(), id, body.AllLibraries, body.LibraryIDs); {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "No such Listener")
 	case err != nil:

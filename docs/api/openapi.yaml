@@ -178,7 +178,16 @@ paths:
                 properties:
                   listeners:
                     type: array
-                    items: { $ref: '#/components/schemas/Listener' }
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Listener'
+                        - type: object
+                          required: [libraryIds]
+                          properties:
+                            libraryIds:
+                              type: array
+                              items: { type: string }
+                              description: Libraries the Listener was given one by one
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
     post:
@@ -248,6 +257,35 @@ paths:
                 password: { type: string, minLength: 8 }
       responses:
         '204': { description: Password set }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /listeners/{listenerId}/access:
+    put:
+      tags: [listeners]
+      summary: Set a Listener's Library Access (Admin only)
+      description: |
+        Replaces which Libraries the Listener sees. With `allLibraries`, they see every Library,
+        including ones added later, and `libraryIds` is kept for when it is turned off. Admins
+        always see every Library. Without access, a Library and its Audiobooks answer 404.
+      operationId: setLibraryAccess
+      parameters:
+        - $ref: '#/components/parameters/listenerId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                allLibraries: { type: boolean, default: false }
+                libraryIds:
+                  type: array
+                  items: { type: string }
+      responses:
+        '204': { description: Library Access saved }
         '400': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -524,11 +562,14 @@ components:
 
     Listener:
       type: object
-      required: [id, name, admin, createdAt]
+      required: [id, name, admin, allLibraries, createdAt]
       properties:
         id: { type: string }
         name: { type: string, examples: [Rudy] }
         admin: { type: boolean }
+        allLibraries:
+          type: boolean
+          description: Sees every Library, including new ones, without per-Library grants
         createdAt: { type: string, format: date-time }
 
     ErrorBody:
