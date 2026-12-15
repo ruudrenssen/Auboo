@@ -12,15 +12,19 @@ import (
 
 // listenerJSON is a Listener as the API shows it. The password hash never leaves the service.
 type listenerJSON struct {
-	ID           string    `json:"id"`
-	Name         string    `json:"name"`
-	Admin        bool      `json:"admin"`
-	AllLibraries bool      `json:"allLibraries"`
-	CreatedAt    time.Time `json:"createdAt"`
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Admin        bool   `json:"admin"`
+	AllLibraries bool   `json:"allLibraries"`
+	// MayImport is the Admin's tick; Importer also counts Admins (ADR 0010).
+	MayImport bool      `json:"mayImport"`
+	Importer  bool      `json:"importer"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 func toListenerJSON(l store.Listener) listenerJSON {
-	return listenerJSON{ID: l.ID, Name: l.Name, Admin: l.Admin, AllLibraries: l.AllLibraries, CreatedAt: l.CreatedAt}
+	return listenerJSON{ID: l.ID, Name: l.Name, Admin: l.Admin, AllLibraries: l.AllLibraries,
+		MayImport: l.MayImport, Importer: l.IsImporter(), CreatedAt: l.CreatedAt}
 }
 
 // listenerWithAccessJSON is a Listener as the Admin sees them, with their Library Access.
@@ -309,6 +313,24 @@ func (s *Server) setLibraryAccess(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("listenerId")
 	switch err := s.Store.SetLibraryAccess(r.Context(), id, body.AllLibraries, body.LibraryIDs); {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, "not_found", "No such Listener")
+	case err != nil:
+		s.internalError(w, err)
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// setMayImport lets an Admin make a Listener an Importer (ADR 0010).
+func (s *Server) setMayImport(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		MayImport bool `json:"mayImport"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	switch err := s.Store.SetMayImport(r.Context(), r.PathValue("listenerId"), body.MayImport); {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "No such Listener")
 	case err != nil:

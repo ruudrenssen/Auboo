@@ -35,6 +35,9 @@ func TestMigrateListenersFromStep1(t *testing.T) {
 	if kid.AllLibraries {
 		t.Fatal("migrated Listener sees all Libraries")
 	}
+	if kid.IsImporter() {
+		t.Fatal("migrated Listener is an Importer")
+	}
 	if ok, _ := s.CanSeeLibrary(ctx, kid, "lib"); ok {
 		t.Fatal("migrated Listener sees a Library")
 	}
