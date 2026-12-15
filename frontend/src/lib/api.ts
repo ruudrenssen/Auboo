@@ -157,3 +157,30 @@ export const setLibraryAccess = (id: string, allLibraries: boolean, libraryIds: 
 
 /** Passwords need at least this many characters (the service checks too). */
 export const MIN_PASSWORD_LENGTH = 8;
+
+// Pairing and "Your Players" (ADR 0003, ADR 0007).
+
+export type PlayerKind = 'app' | 'device' | 'browser';
+export type PlayerEntry = {
+	id: string;
+	kind: PlayerKind;
+	name: string;
+	/** The Player making this request: this browser. */
+	current: boolean;
+	createdAt: string;
+	lastUsedAt: string;
+};
+export type WaitingPlayer = { id: string; name: string; createdAt: string };
+
+export const listPlayers = (f?: typeof fetch) =>
+	getJSON<{ players: PlayerEntry[] }>('/players', f).then((r) => r.players);
+export const renamePlayer = (id: string, name: string) =>
+	send('PATCH', `/players/${encodeURIComponent(id)}`, { name });
+/** Unpairs an App or Device, or signs out a browser. */
+export const removePlayer = (id: string) => send('DELETE', `/players/${encodeURIComponent(id)}`);
+
+export const listWaitingPlayers = (f?: typeof fetch) =>
+	getJSON<{ waiting: WaitingPlayer[] }>('/pair/waiting', f).then((r) => r.waiting);
+/** Pairs an App or Device to you, by the Pairing Code it shows or, without a screen, by picking it. */
+export const confirmPairing = (by: { userCode: string } | { requestId: string }, name?: string) =>
+	send<{ name: string; kind: PlayerKind }>('POST', '/pair/confirm', { ...by, name });

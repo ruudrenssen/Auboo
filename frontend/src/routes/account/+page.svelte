@@ -43,6 +43,7 @@
 <div class="narrow">
 	<h1>{data.me?.name}</h1>
 	<p class="muted">{data.me?.admin ? 'Admin' : 'Listener'}</p>
+	<p><a href="/players">Your Players</a> · <a href="/pair">Pair a Player</a></p>
 
 	<form class="card" onsubmit={submit}>
 		<h2>Change password</h2>

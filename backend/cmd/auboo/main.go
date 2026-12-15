@@ -94,13 +94,16 @@ func run(log *slog.Logger) error {
 	}
 }
 
-// dropExpiredSessions removes expired Sessions once an hour.
+// dropExpiredSessions removes expired Sessions and Pairing requests once an hour.
 func dropExpiredSessions(ctx context.Context, db *store.Store, log *slog.Logger) {
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
 	for {
 		if err := db.DeleteExpiredSessions(ctx, time.Now()); err != nil && ctx.Err() == nil {
 			log.Error("drop expired sessions", "err", err)
+		}
+		if err := db.DeleteExpiredPairings(ctx, time.Now()); err != nil && ctx.Err() == nil {
+			log.Error("drop expired pairing requests", "err", err)
 		}
 		select {
 		case <-ctx.Done():

@@ -6,9 +6,10 @@ info:
     REST API of the Auboo service, used by every Player: the Web Player, Apps and Devices
     (ADR 0001). Terms follow CONTEXT.md.
 
-    Every route except `/health`, `/setup` and `POST /session` needs a signed-in Listener:
+    Every route except `/health`, `/setup`, `POST /session`, `POST /pair` and `POST /pair/token`
+    needs a signed-in Listener:
     the Web Player sends its Session cookie (ADR 0006); other clients send the same token as
-    `Authorization: Bearer`. Paired Players will get their own tokens (ADR 0003). Without
+    `Authorization: Bearer`. Apps and Devices get their own token by Pairing (ADR 0003, ADR 0007). Without
     credentials a route answers 401; an Admin-only route answers 403 to other Listeners.
 
     Each top-level folder of the mounted library directory is one Library (a Library Folder).
@@ -21,6 +22,7 @@ tags:
   - name: service
   - name: account
   - name: listeners
+  - name: pairing
   - name: library
   - name: listening
 
@@ -291,6 +293,197 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /pair:
+    post:
+      tags: [pairing]
+      summary: Ask to pair an App or Device (RFC 8628 device authorization)
+      description: |
+        Called by the App or Device. It shows `userCode` (and may show `verificationUriComplete`
+        as a QR code), then polls `POST /pair/token` every `interval` seconds until a Listener
+        confirms it in the Web Player. A Device with `hasScreen: false` is listed under
+        Players waiting nearby for 5 minutes instead (ADR 0007). Requests expire after `expiresIn`.
+      operationId: startPairing
+      security: [{}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, kind]
+              properties:
+                name: { type: string, maxLength: 40, examples: [Auboo e-paper 3F2A] }
+                kind: { type: string, enum: [app, device] }
+                hasScreen: { type: boolean, default: true }
+      responses:
+        '201':
+          description: Pairing request created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deviceCode, userCode, verificationUri, verificationUriComplete, expiresIn, interval]
+                properties:
+                  deviceCode: { type: string, description: Secret; only the Player knows it }
+                  userCode: { type: string, examples: [KDTW-MBQZ] }
+                  verificationUri: { type: string, examples: [/pair] }
+                  verificationUriComplete: { type: string, examples: [/pair?code=KDTW-MBQZ] }
+                  expiresIn: { type: integer, examples: [600] }
+                  interval: { type: integer, examples: [5] }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '429':
+          description: Too many requests are waiting
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorBody' }
+
+  /pair/token:
+    post:
+      tags: [pairing]
+      summary: Collect the Player's token once Pairing is confirmed
+      operationId: pairingToken
+      security: [{}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceCode]
+              properties:
+                deviceCode: { type: string }
+      responses:
+        '200':
+          description: 'Paired. The token is handed out once; send it as `Authorization: Bearer`.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, player, listener]
+                properties:
+                  token: { type: string }
+                  player: { $ref: '#/components/schemas/PlayerEntry' }
+                  listener: { $ref: '#/components/schemas/Listener' }
+        '202': { description: 'Not confirmed yet: ask again after `interval` seconds' }
+        '410':
+          description: The request expired, or its token was already collected
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorBody' }
+        '429':
+          description: 'Polled faster than `interval` (code `slow_down`)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorBody' }
+
+  /pair/waiting:
+    get:
+      tags: [pairing]
+      summary: List Devices without a screen waiting to pair (ADR 0007)
+      operationId: listWaitingPlayers
+      responses:
+        '200':
+          description: Requests from the last 5 minutes, newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [waiting]
+                properties:
+                  waiting:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, createdAt]
+                      properties:
+                        id: { type: string }
+                        name: { type: string }
+                        createdAt: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /pair/confirm:
+    post:
+      tags: [pairing]
+      summary: Pair a waiting App or Device to the signed-in Listener
+      description: By the Pairing Code it shows (any case, dash optional), or by `requestId` from the waiting list. Only from a Web Player Session, not from a Paired Player.
+      operationId: confirmPairing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                userCode: { type: string }
+                requestId: { type: string }
+                name: { type: string, maxLength: 40, description: Optional new name for the Player }
+      responses:
+        '200':
+          description: Confirmed; the Player collects its token on its next poll
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, kind]
+                properties:
+                  name: { type: string }
+                  kind: { type: string, enum: [app, device] }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /players:
+    get:
+      tags: [pairing]
+      summary: List your Paired Players and signed-in Web Players
+      operationId: listPlayers
+      responses:
+        '200':
+          description: Your Players
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [players]
+                properties:
+                  players:
+                    type: array
+                    items: { $ref: '#/components/schemas/PlayerEntry' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /players/{playerId}:
+    patch:
+      tags: [pairing]
+      summary: Rename a Paired Player
+      operationId: renamePlayer
+      parameters:
+        - $ref: '#/components/parameters/playerId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 40 }
+      responses:
+        '204': { description: Renamed }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [pairing]
+      summary: Unpair an App or Device, or sign out a Web Player
+      operationId: removePlayer
+      parameters:
+        - $ref: '#/components/parameters/playerId'
+      responses:
+        '204': { description: Removed; it loses access at once }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /libraries:
     get:
       tags: [library]
@@ -503,6 +696,11 @@ components:
       in: path
       required: true
       schema: { type: string }
+    playerId:
+      name: playerId
+      in: path
+      required: true
+      schema: { type: string }
     listenerId:
       name: listenerId
       in: path
@@ -571,6 +769,17 @@ components:
           type: boolean
           description: Sees every Library, including new ones, without per-Library grants
         createdAt: { type: string, format: date-time }
+
+    PlayerEntry:
+      type: object
+      required: [id, kind, name, current, createdAt, lastUsedAt]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [app, device, browser] }
+        name: { type: string, examples: [Safari on iPhone] }
+        current: { type: boolean, description: This is the Player making the request }
+        createdAt: { type: string, format: date-time }
+        lastUsedAt: { type: string, format: date-time }
 
     ErrorBody:
       type: object
