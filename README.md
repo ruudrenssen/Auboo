@@ -20,11 +20,69 @@ Start with the main service. Once authentication and streaming are available, pl
 - `docs/api/openapi.yaml`: the REST API every Player uses
 - `CONTEXT.md` and `docs/adr/`: domain glossary and decisions
 
-## Run it
-Put your Library Folders in one folder (each top-level folder becomes a Library, such as `Fiction/` and `Kids/`), then:
+## Getting started
 
+### 1. Prerequisites
+- Docker Desktop (Mac/Windows), or Docker Engine with the Compose plugin (Linux, NAS, Raspberry Pi)
+- Git, with access to this repository
+
+### 2. Clone
 ```sh
-AUBOO_LIBRARY=/path/to/audiobooks docker compose up -d
+git clone https://github.com/ruudrenssen/Auboo.git
+cd Auboo
 ```
 
-The Web Player is at `http://<host>:8080` (change with `AUBOO_PORT`). Images are built for amd64, arm64 and armv7, so the same file works on a NAS, a Raspberry Pi or a home server.
+### 3. Lay out your audiobook folder
+Each top-level folder is a Library; Audiobooks go inside those (see `CONTEXT.md` and ADR 0004):
+
+```
+/path/to/audiobooks/
+  Fiction/
+    Dune/Disc 1/01.mp3 …            → one Audiobook (Disc Folders merge)
+    Discworld/01 - Colour of Magic/  → Series "Discworld", #1
+    Short Stories.m4b                → one Audiobook
+  Kids/
+    The Gruffalo/1.mp3
+```
+
+### 4. Point Compose at it
+Create a `.env` file next to `docker-compose.yml`:
+
+```
+AUBOO_LIBRARY=/path/to/audiobooks
+AUBOO_PORT=8080
+```
+
+### 5. Build and start
+```sh
+docker compose up -d --build
+```
+
+Use `--build` while the repository is private: the `ghcr.io` images are private too, so a plain `up` would try to pull them and fail without a GHCR login. Images are built for amd64, arm64 and armv7, so the same setup works on a NAS, a Raspberry Pi or a home server.
+
+### 6. Open the Web Player
+<http://localhost:8080>, or `http://<host-ip>:8080` from another device on your network.
+
+### 7. Check the scan
+```sh
+docker compose logs service | grep "scan finished"   # one line per Library, with its Audiobook count
+curl localhost:8080/api/v1/libraries
+```
+
+New files are picked up every 30 minutes (`AUBOO_SCAN_INTERVAL`), or at once with **Rescan** in the Web Player.
+
+### Common pitfalls
+- **Files loose in the audiobook folder are ignored.** They must sit inside a Library folder such as `Fiction/`.
+- **Empty Library:** the service runs as user 1000, so the folder must be readable by that user (`chmod -R a+rX /path/to/audiobooks`).
+- **Port 8080 in use:** change `AUBOO_PORT` in `.env`.
+- **Windows paths:** use forward slashes, such as `C:/Users/you/Audiobooks`.
+- **Synology:** use the real share path, such as `/volume1/audiobooks`; `@eaDir` folders are skipped.
+- **After pulling new code:** run `docker compose up -d --build` again.
+
+### Without Docker (for development)
+```sh
+cd backend && AUBOO_LIBRARY_DIR=/path/to/audiobooks AUBOO_DATA_DIR=/tmp/auboo go run ./cmd/auboo   # needs ffmpeg
+cd frontend && npm install && npm run dev                                                       # http://localhost:5173
+```
+
+See [`docs/ROADMAP.md`](docs/ROADMAP.md) for what comes next.
