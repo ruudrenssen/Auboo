@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
-	import { listAudiobooks, startScan, type AudiobookSummary } from '#lib/api.ts';
+	import { untrack } from 'svelte';
+	import { listAudiobooks, listLibraries, startScan, type AudiobookSummary } from '#lib/api.ts';
+	import { POLL_MS, scanOver, type ScanState } from '#lib/scanwatch.ts';
 	import { length, people } from '#lib/format.ts';
 	import { player } from '#lib/player.svelte.ts';
 	import Cover from '#lib/components/Cover.svelte';
@@ -49,13 +51,44 @@
 		}
 	}
 
+	// While a Scan runs, poll the Library and reload the page once it is over.
+	let watchToken = 0;
+
+	async function watchScan(libraryId: string, before: ScanState) {
+		const token = ++watchToken;
+		let sawScanning = before.scanning;
+		for (let polls = 1; ; polls++) {
+			await new Promise((r) => setTimeout(r, POLL_MS));
+			if (token !== watchToken) return; // left the page or started another watch
+			const libs = await listLibraries().catch(() => null);
+			if (token !== watchToken) return;
+			if (!libs) continue; // service briefly unreachable: ask again
+			const now = libs.find((l) => l.id === libraryId);
+			if (!now) break;
+			sawScanning ||= now.scanning;
+			if (scanOver(before, now, sawScanning, polls)) break;
+		}
+		await invalidateAll();
+	}
+
+	// A Scan already running when the page opens (such as the periodic one) also refreshes it.
+	// Polling stops when the page goes away or shows other data.
+	$effect(() => {
+		const { id, scanning, lastScanAt } = data.library;
+		if (!scanning) return;
+		untrack(() => watchScan(id, { scanning, lastScanAt }));
+		return () => watchToken++;
+	});
+
 	async function rescan() {
 		scanRequested = true;
-		await startScan(data.library.id);
-		setTimeout(() => {
+		const { id, lastScanAt } = data.library;
+		try {
+			await startScan(id);
+			await watchScan(id, { scanning: false, lastScanAt });
+		} finally {
 			scanRequested = false;
-			invalidateAll();
-		}, 3000);
+		}
 	}
 </script>
 
