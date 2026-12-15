@@ -34,8 +34,11 @@ Decisions: first Admin via Setup (ADR 0005), Web Player Sessions (ADR 0006), Pai
 4. **Position follows the Listener** (built in PR #12). Position is saved per Listener and Audiobook (latest save wins), with a "Continue listening" row. Positions in a browser's `localStorage` are uploaded on first sign-in. Playback speed stays per Player.
 
 ## Milestone 4: Playlist Import
-- A Web Player page where a Listener pastes a YouTube playlist URL.
-- metube (github.com/alexta69/metube) downloads it into a Library Folder, and the next Scan turns it into an Audiobook.
+Decisions: imports land in a Library the Listener picks (ADR 0008), metube runs as a Compose sidecar (ADR 0009), and the Admin decides who is an Importer (ADR 0010). One PR per step:
+
+1. **Importers.** A "May import playlists" tick on the Listeners page, stored per Listener and reported by `/api/me`. Admins always may.
+2. **metube sidecar and the Import API.** metube joins the Compose file, the library mount becomes writable for metube only, and the service gets `POST /api/imports` and `GET /api/imports`. The service sends the playlist to metube with the folder and file names from ADR 0008, follows its progress, and scans the Library when all Tracks are done. Tests run against a fake metube.
+3. **Import page.** An Import page in the Web Player: paste a playlist URL, pick a Library, then see each import's progress and a link to the Audiobook when it's ready.
 
 ## Later: Players
 - Devices find the service by mDNS (`_auboo._tcp`, ADR 0007). This needs the service on the host network, or an mDNS reflector, so it is built and tested with the first Device.
