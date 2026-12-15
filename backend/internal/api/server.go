@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/ruudrenssen/auboo/backend/internal/cover"
 	"github.com/ruudrenssen/auboo/backend/internal/library"
@@ -26,23 +27,43 @@ type Server struct {
 	Transcoder *Transcoder
 	// Ctx bounds background work started by requests, such as a Scan.
 	Ctx context.Context
+	// Now returns the current time; nil means time.Now. Tests set it.
+	Now func() time.Time
+
+	limiter signInLimiter
 }
 
 // Handler returns the router for all API routes.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	// Open to everyone: health, Setup and signing in (ADR 0005, ADR 0006).
 	mux.HandleFunc("GET "+Prefix+"/health", s.health)
-	mux.HandleFunc("GET "+Prefix+"/libraries", s.listLibraries)
-	mux.HandleFunc("GET "+Prefix+"/libraries/{libraryId}/audiobooks", s.listAudiobooks)
-	mux.HandleFunc("GET "+Prefix+"/libraries/{libraryId}/series", s.listSeries)
-	mux.HandleFunc("POST "+Prefix+"/libraries/{libraryId}/scan", s.startScan)
-	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}", s.getAudiobook)
-	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}/cover", s.getCover)
-	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}/tracks/{trackIndex}/stream", s.streamTrack)
-	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}/tracks/{trackIndex}/download", s.downloadTrack)
-	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}/download", s.downloadAudiobook)
+	mux.HandleFunc("GET "+Prefix+"/setup", s.getSetup)
+	mux.HandleFunc("POST "+Prefix+"/setup", s.setup)
+	mux.HandleFunc("POST "+Prefix+"/session", s.signIn)
+
+	// Any signed-in Listener.
+	mux.HandleFunc("DELETE "+Prefix+"/session", s.signedIn(s.signOut))
+	mux.HandleFunc("GET "+Prefix+"/me", s.signedIn(s.getMe))
+	mux.HandleFunc("PUT "+Prefix+"/me/password", s.signedIn(s.changePassword))
+	mux.HandleFunc("GET "+Prefix+"/libraries", s.signedIn(s.listLibraries))
+	mux.HandleFunc("GET "+Prefix+"/libraries/{libraryId}/audiobooks", s.signedIn(s.listAudiobooks))
+	mux.HandleFunc("GET "+Prefix+"/libraries/{libraryId}/series", s.signedIn(s.listSeries))
+	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}", s.signedIn(s.getAudiobook))
+	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}/cover", s.signedIn(s.getCover))
+	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}/tracks/{trackIndex}/stream", s.signedIn(s.streamTrack))
+	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}/tracks/{trackIndex}/download", s.signedIn(s.downloadTrack))
+	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}/download", s.signedIn(s.downloadAudiobook))
+
+	// Admins only.
+	mux.HandleFunc("POST "+Prefix+"/libraries/{libraryId}/scan", s.adminOnly(s.startScan))
+	mux.HandleFunc("GET "+Prefix+"/listeners", s.adminOnly(s.listListeners))
+	mux.HandleFunc("POST "+Prefix+"/listeners", s.adminOnly(s.createListener))
+	mux.HandleFunc("DELETE "+Prefix+"/listeners/{listenerId}", s.adminOnly(s.deleteListener))
+	mux.HandleFunc("PUT "+Prefix+"/listeners/{listenerId}/password", s.adminOnly(s.resetPassword))
+
 	mux.HandleFunc(Prefix+"/", s.notFound)
-	return mux
+	return sameSite(mux)
 }
 
 func (s *Server) health(w http.ResponseWriter, _ *http.Request) {

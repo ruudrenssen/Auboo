@@ -86,8 +86,9 @@ func newTestServer(t *testing.T) (*httptest.Server, string) {
 	if err := sc.ScanAll(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer((&Server{Version: "test", Store: db, Scanner: sc,
-		Covers: &cover.Cache{Dir: filepath.Join(data, "covers")}}).Handler())
+	h := (&Server{Version: "test", Store: db, Scanner: sc,
+		Covers: &cover.Cache{Dir: filepath.Join(data, "covers")}}).Handler()
+	srv := httptest.NewServer(asAdmin(t, db, h))
 	t.Cleanup(srv.Close)
 	return srv, root
 }

@@ -6,18 +6,21 @@ info:
     REST API of the Auboo service, used by every Player: the Web Player, Apps and Devices
     (ADR 0001). Terms follow CONTEXT.md.
 
-    Milestone 1 covers browsing, streaming and downloading. Routes need no credentials yet;
-    `bearerAuth` is reserved for Listener sessions and Paired Player tokens (ADR 0003), which
-    will be added without changing these paths.
+    Every route except `/health`, `/setup` and `POST /session` needs a signed-in Listener:
+    the Web Player sends its Session cookie (ADR 0006); other clients send the same token as
+    `Authorization: Bearer`. Paired Players will get their own tokens (ADR 0003). Without
+    credentials a route answers 401; an Admin-only route answers 403 to other Listeners.
 
     Each top-level folder of the mounted library directory is one Library (a Library Folder).
 servers:
   - url: /api/v1
 security:
-  - {}
+  - sessionCookie: []
   - bearerAuth: []
 tags:
   - name: service
+  - name: account
+  - name: listeners
   - name: library
   - name: listening
 
@@ -27,6 +30,7 @@ paths:
       tags: [service]
       summary: Check that the service is running
       operationId: getHealth
+      security: [{}]
       responses:
         '200':
           description: Service is up
@@ -38,6 +42,216 @@ paths:
                 properties:
                   status: { type: string, const: ok }
                   version: { type: string, examples: ['0.1.0'] }
+
+  /setup:
+    get:
+      tags: [account]
+      summary: Tell whether Setup is still open
+      description: Setup is open while no Listener exists (ADR 0005).
+      operationId: getSetup
+      security: [{}]
+      responses:
+        '200':
+          description: Setup state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [needed]
+                properties:
+                  needed: { type: boolean }
+    post:
+      tags: [account]
+      summary: Create the first Admin and sign them in
+      operationId: setup
+      security: [{}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
+      responses:
+        '201':
+          description: The Admin, signed in with a new Session cookie
+          headers:
+            Set-Cookie: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Listener' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '409':
+          description: Setup is already done
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorBody' }
+
+  /session:
+    post:
+      tags: [account]
+      summary: Sign in with name and password
+      description: Starts a Session (ADR 0006). After 10 wrong passwords from one address within 15 minutes, the service answers 429 until the window passes.
+      operationId: signIn
+      security: [{}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
+      responses:
+        '200':
+          description: Signed in; the Session cookie is set
+          headers:
+            Set-Cookie: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Listener' }
+        '401':
+          description: Name and password don't match
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorBody' }
+        '429':
+          description: Too many wrong passwords
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorBody' }
+    delete:
+      tags: [account]
+      summary: Sign out this Session
+      operationId: signOut
+      responses:
+        '204': { description: Signed out; the cookie is cleared }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me:
+    get:
+      tags: [account]
+      summary: Get the signed-in Listener
+      operationId: getMe
+      responses:
+        '200':
+          description: The caller
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Listener' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/password:
+    put:
+      tags: [account]
+      summary: Change your own password
+      description: Ends the Listener's other Sessions; this one stays signed in.
+      operationId: changePassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { type: string, minLength: 8 }
+      responses:
+        '204': { description: Password changed }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: The current password is wrong
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorBody' }
+
+  /listeners:
+    get:
+      tags: [listeners]
+      summary: List all Listeners (Admin only)
+      operationId: listListeners
+      responses:
+        '200':
+          description: Listeners by name
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [listeners]
+                properties:
+                  listeners:
+                    type: array
+                    items: { $ref: '#/components/schemas/Listener' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [listeners]
+      summary: Add a Listener (Admin only)
+      operationId: createListener
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, password]
+              properties:
+                name: { type: string, maxLength: 40 }
+                password: { type: string, minLength: 8 }
+                admin: { type: boolean, default: false }
+      responses:
+        '201':
+          description: The new Listener
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Listener' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: The name is taken (names ignore case)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorBody' }
+
+  /listeners/{listenerId}:
+    delete:
+      tags: [listeners]
+      summary: Remove a Listener and end their Sessions (Admin only)
+      operationId: deleteListener
+      parameters:
+        - $ref: '#/components/parameters/listenerId'
+      responses:
+        '204': { description: Removed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: That is you, or the last Admin
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorBody' }
+
+  /listeners/{listenerId}/password:
+    put:
+      tags: [listeners]
+      summary: Set a new password for a Listener (Admin only)
+      description: Ends that Listener's Sessions, except the caller's own.
+      operationId: resetListenerPassword
+      parameters:
+        - $ref: '#/components/parameters/listenerId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, minLength: 8 }
+      responses:
+        '204': { description: Password set }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /libraries:
     get:
@@ -119,12 +333,13 @@ paths:
     post:
       tags: [library]
       summary: Start a Scan of the Library Folder
-      description: Returns at once; the Scan runs in the background. Admin-only once accounts exist.
+      description: Returns at once; the Scan runs in the background. Admin only.
       operationId: startScan
       parameters:
         - $ref: '#/components/parameters/libraryId'
       responses:
         '202': { description: Scan started or already running }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /audiobooks/{audiobookId}:
@@ -229,10 +444,15 @@ paths:
 
 components:
   securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: auboo_session
+      description: The Web Player's Session (ADR 0006), set by `POST /setup` and `POST /session`. HttpOnly, SameSite=Lax, 90 days, renewed while used.
     bearerAuth:
       type: http
       scheme: bearer
-      description: Reserved. A Listener session or a Paired Player's own token (ADR 0003).
+      description: A Session token, or later a Paired Player's own token (ADR 0003).
 
   parameters:
     libraryId:
@@ -242,6 +462,11 @@ components:
       schema: { type: string }
     audiobookId:
       name: audiobookId
+      in: path
+      required: true
+      schema: { type: string }
+    listenerId:
+      name: listenerId
       in: path
       required: true
       schema: { type: string }
@@ -261,6 +486,21 @@ components:
       schema: { type: string }
 
   responses:
+    Unauthorized:
+      description: Not signed in, or the Session expired
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorBody' }
+    Forbidden:
+      description: Only an Admin can do this
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorBody' }
+    Invalid:
+      description: A name or password doesn't meet the rules
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorBody' }
     NotFound:
       description: No such item, or the caller has no Library Access to it
       content:
@@ -275,6 +515,22 @@ components:
         audio/*: {}
 
   schemas:
+    Credentials:
+      type: object
+      required: [name, password]
+      properties:
+        name: { type: string, maxLength: 40 }
+        password: { type: string, minLength: 8, maxLength: 72 }
+
+    Listener:
+      type: object
+      required: [id, name, admin, createdAt]
+      properties:
+        id: { type: string }
+        name: { type: string, examples: [Rudy] }
+        admin: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
     ErrorBody:
       type: object
       required: [error]

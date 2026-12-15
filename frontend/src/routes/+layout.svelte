@@ -4,7 +4,7 @@
 	import PlayerBar from '#lib/components/PlayerBar.svelte';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { data, children }: LayoutProps = $props();
 </script>
 
 <svelte:head>
@@ -15,19 +15,32 @@
 
 <header>
 	<a class="brand" href="/">Auboo</a>
+	{#if data.me}
+		<nav aria-label="Account">
+			{#if data.me.admin}<a href="/listeners">Listeners</a>{/if}
+			<a href="/account" class="me" title="Your account">{data.me.name}</a>
+		</nav>
+	{/if}
 </header>
 
 <main>
 	{@render children()}
 </main>
 
-<PlayerBar />
+<!-- The player only exists for a signed-in Listener: its Streams need a Session. -->
+{#if data.me}
+	<PlayerBar />
+{/if}
 
 <style>
 	header {
 		max-width: 70rem;
 		margin: 0 auto;
 		padding: 1rem 1rem 0;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
 	}
 	.brand {
 		font-weight: 800;
@@ -35,6 +48,24 @@
 		letter-spacing: -0.02em;
 		text-decoration: none;
 		color: var(--accent);
+	}
+	nav {
+		display: flex;
+		gap: 1rem;
+		align-items: center;
+	}
+	nav a {
+		text-decoration: none;
+		color: var(--muted);
+	}
+	nav a:hover {
+		color: var(--text);
+	}
+	.me {
+		padding: 0.3rem 0.8rem;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		color: var(--text) !important;
 	}
 	main {
 		max-width: 70rem;

@@ -60,18 +60,31 @@ export class ApiError extends Error {
 	}
 }
 
+async function failure(res: Response): Promise<ApiError> {
+	let message = `The service responded ${res.status}`;
+	try {
+		message = (await res.json()).error?.message ?? message;
+	} catch {
+		// not JSON
+	}
+	return new ApiError(res.status, message);
+}
+
 async function getJSON<T>(path: string, fetchFn: typeof fetch = fetch): Promise<T> {
 	const res = await fetchFn(API_BASE + path);
-	if (!res.ok) {
-		let message = `The service responded ${res.status}`;
-		try {
-			message = (await res.json()).error?.message ?? message;
-		} catch {
-			// not JSON
-		}
-		throw new ApiError(res.status, message);
-	}
+	if (!res.ok) throw await failure(res);
 	return res.json();
+}
+
+/** Sends a change to the service, with an optional JSON body, and returns the JSON reply if any. */
+async function send<T = void>(method: string, path: string, body?: unknown): Promise<T> {
+	const res = await fetch(API_BASE + path, {
+		method,
+		headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+		body: body === undefined ? undefined : JSON.stringify(body)
+	});
+	if (!res.ok) throw await failure(res);
+	return res.status === 204 ? (undefined as T) : res.json();
 }
 
 export const getHealth = (f?: typeof fetch) => getJSON<Health>('/health', f);
@@ -97,10 +110,8 @@ export const listSeries = (libraryId: string, f?: typeof fetch) =>
 export const getAudiobook = (id: string, f?: typeof fetch) =>
 	getJSON<Audiobook>(`/audiobooks/${encodeURIComponent(id)}`, f);
 
-export async function startScan(libraryId: string) {
-	const res = await fetch(`${API_BASE}/libraries/${encodeURIComponent(libraryId)}/scan`, { method: 'POST' });
-	if (!res.ok) throw new ApiError(res.status, `The service responded ${res.status}`);
-}
+export const startScan = (libraryId: string) =>
+	send('POST', `/libraries/${encodeURIComponent(libraryId)}/scan`);
 
 export const coverUrl = (id: string, size?: number) =>
 	`${API_BASE}/audiobooks/${encodeURIComponent(id)}/cover${size ? `?size=${size}` : ''}`;
@@ -116,3 +127,27 @@ export function streamUrl(id: string, track: Track, start = 0) {
 	if (track.browserPlayable) return base;
 	return `${base}?format=aac&bitrate=96${start > 0 ? `&start=${start.toFixed(1)}` : ''}`;
 }
+
+// Listeners and Sessions (ADR 0005, ADR 0006). The Session lives in an HttpOnly
+// cookie that the browser sends with every API call, streams and downloads included.
+
+export type Listener = { id: string; name: string; admin: boolean; createdAt: string };
+
+export const getSetup = (f?: typeof fetch) => getJSON<{ needed: boolean }>('/setup', f);
+export const setup = (name: string, password: string) => send<Listener>('POST', '/setup', { name, password });
+export const signIn = (name: string, password: string) => send<Listener>('POST', '/session', { name, password });
+export const signOut = () => send('DELETE', '/session');
+export const getMe = (f?: typeof fetch) => getJSON<Listener>('/me', f);
+export const changePassword = (currentPassword: string, newPassword: string) =>
+	send('PUT', '/me/password', { currentPassword, newPassword });
+
+export const listListeners = (f?: typeof fetch) =>
+	getJSON<{ listeners: Listener[] }>('/listeners', f).then((r) => r.listeners);
+export const createListener = (name: string, password: string, admin: boolean) =>
+	send<Listener>('POST', '/listeners', { name, password, admin });
+export const deleteListener = (id: string) => send('DELETE', `/listeners/${encodeURIComponent(id)}`);
+export const resetListenerPassword = (id: string, password: string) =>
+	send('PUT', `/listeners/${encodeURIComponent(id)}/password`, { password });
+
+/** Passwords need at least this many characters (the service checks too). */
+export const MIN_PASSWORD_LENGTH = 8;
