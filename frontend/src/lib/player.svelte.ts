@@ -1,21 +1,18 @@
 // The one audio player of the Web Player. It plays an Audiobook across its
-// Tracks, seeks by Chapter, and remembers the position on this device.
+// Tracks, seeks by Chapter, and saves the position to the Listener's account
+// (with a local copy, see positions.ts), so it follows them to other Players.
 import { coverUrl, getAudiobook, streamUrl, type Audiobook } from './api';
+import { push, readLocal, sync, writeLocal, type Saved } from './positions';
 import { chapterAt, chapterStart, fromBookTime, toBookTime, totalDuration, type Place } from './timeline';
 
-const POSITION_KEY = (id: string) => `auboo:position:${id}`;
-const LAST_BOOK_KEY = 'auboo:last-book';
+const LAST_BOOK_KEY = (listener: string) => `auboo:last-book:${listener}`;
+/** Playback speed stays per Player. */
 const RATE_KEY = 'auboo:rate';
+/** How often a playing position is sent to the service; pausing and seeking send at once. */
+const PUSH_EVERY_MS = 15_000;
 
-export type Saved = Place & { savedAt: number };
-
-export function savedPosition(bookId: string): Saved | null {
-	try {
-		return JSON.parse(localStorage.getItem(POSITION_KEY(bookId)) ?? 'null');
-	} catch {
-		return null;
-	}
-}
+export type { Saved };
+export const savedPosition = readLocal;
 
 class Player {
 	book = $state<Audiobook | null>(null);
@@ -29,6 +26,8 @@ class Player {
 	#audio: HTMLAudioElement | null = null;
 	#offset = 0; // where a transcoded Stream started, in seconds
 	#lastSave = 0;
+	#lastPush = 0;
+	#listener = '';
 
 	get bookTime() {
 		return this.book ? toBookTime(this.book, { track: this.track, position: this.position }) : 0;
@@ -40,6 +39,11 @@ class Player {
 		if (!this.book) return null;
 		const i = chapterAt(this.book, { track: this.track, position: this.position });
 		return i >= 0 ? this.book.chapters[i] : null;
+	}
+
+	/** Called once the signed-in Listener is known, before the player bar attaches. */
+	setListener(id: string) {
+		this.#listener = id;
 	}
 
 	/** Called once by the player bar with its <audio> element. */
@@ -64,13 +68,18 @@ class Player {
 			this.loading = false;
 		});
 		this.#mediaSession();
+		// Closing the tab or locking the phone: send the position while we still can.
+		addEventListener('pagehide', () => this.#save(true, true));
 
-		// Bring back the last Audiobook, paused where it was left.
-		const last = localStorage.getItem(LAST_BOOK_KEY);
+		// Bring back the last Audiobook, paused where it was left on any Player.
+		const last = localStorage.getItem(LAST_BOOK_KEY(this.#listener));
 		if (last)
 			getAudiobook(last).then(
-				(b) => this.open(b, false),
-				(e) => e?.status === 404 && localStorage.removeItem(LAST_BOOK_KEY)
+				async (b) => {
+					await sync(b.id);
+					if (!this.book) this.open(b, false);
+				},
+				(e) => e?.status === 404 && localStorage.removeItem(LAST_BOOK_KEY(this.#listener))
 			);
 	}
 
@@ -78,17 +87,16 @@ class Player {
 	open(book: Audiobook, autoplay = true, place?: Place) {
 		this.book = book;
 		this.error = null;
-		localStorage.setItem(LAST_BOOK_KEY, book.id);
+		localStorage.setItem(LAST_BOOK_KEY(this.#listener), book.id);
 		const saved = place ?? savedPosition(book.id) ?? { track: 0, position: 0 };
 		const track = Math.min(saved.track, book.tracks.length - 1);
 		this.#load(track, saved.position, autoplay);
 		this.#updateMetadata();
 	}
 
-	/** Stops playback and closes the Audiobook when the Listener signs out, so the next one starts fresh. */
+	/** Stops playback and closes the Audiobook when the Listener signs out, saving where they were. */
 	close() {
-		this.#save(true);
-		localStorage.removeItem(LAST_BOOK_KEY);
+		this.#save(true, true);
 		this.#audio?.pause();
 		this.#audio?.removeAttribute('src');
 		this.#audio?.load();
@@ -176,13 +184,18 @@ class Player {
 		}
 	}
 
-	#save(now = false) {
+	/** Saves the position locally every 5 s, and to the service every 15 s, or at once when `now`. */
+	#save(now = false, closing = false) {
 		if (!this.book) return;
 		const t = Date.now();
 		if (!now && t - this.#lastSave < 5000) return;
 		this.#lastSave = t;
 		const saved: Saved = { track: this.track, position: this.position, savedAt: t };
-		localStorage.setItem(POSITION_KEY(this.book.id), JSON.stringify(saved));
+		writeLocal(this.book.id, saved);
+		if (now || t - this.#lastPush >= PUSH_EVERY_MS) {
+			this.#lastPush = t;
+			push(this.book.id, saved, closing);
+		}
 		// The lock screen shows the whole Audiobook, not just the Track.
 		try {
 			navigator.mediaSession?.setPositionState({

@@ -673,6 +673,89 @@ paths:
             application/octet-stream: {}
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /audiobooks/{audiobookId}/progress:
+    get:
+      tags: [listening]
+      summary: Get your position in an Audiobook
+      operationId: getProgress
+      parameters:
+        - $ref: '#/components/parameters/audiobookId'
+      responses:
+        '200':
+          description: The position, or null before you started
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [progress]
+                properties:
+                  progress:
+                    oneOf:
+                      - $ref: '#/components/schemas/Progress'
+                      - type: 'null'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [listening]
+      summary: Save your position in an Audiobook
+      description: |
+        The most recent save wins: a save older than the stored one is ignored, so a Player that
+        was offline can't move you back. `savedAt` is when the Player reached the position
+        (default: now); a time in the future counts as now. The reply is the stored position.
+      operationId: saveProgress
+      parameters:
+        - $ref: '#/components/parameters/audiobookId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [track, position]
+              properties:
+                track: { type: integer, minimum: 0 }
+                position: { type: number, minimum: 0, description: Seconds into the Track }
+                savedAt: { type: string, format: date-time }
+      responses:
+        '200':
+          description: The stored position
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [progress]
+                properties:
+                  progress: { $ref: '#/components/schemas/Progress' }
+        '400': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /me/continue:
+    get:
+      tags: [listening]
+      summary: Audiobooks you are part-way through, most recent first
+      description: At most 12. Finished Audiobooks (within 30 s, or 5% for short ones, of the end) and ones you no longer have Library Access to are left out.
+      operationId: listContinue
+      responses:
+        '200':
+          description: Continue listening
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [audiobooks]
+                properties:
+                  audiobooks:
+                    type: array
+                    items:
+                      type: object
+                      required: [audiobook, progress, bookSeconds]
+                      properties:
+                        audiobook: { $ref: '#/components/schemas/AudiobookSummary' }
+                        progress: { $ref: '#/components/schemas/Progress' }
+                        bookSeconds: { type: number, description: Position in the whole Audiobook }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
 components:
   securitySchemes:
     sessionCookie:
@@ -769,6 +852,14 @@ components:
           type: boolean
           description: Sees every Library, including new ones, without per-Library grants
         createdAt: { type: string, format: date-time }
+
+    Progress:
+      type: object
+      required: [track, position, savedAt]
+      properties:
+        track: { type: integer }
+        position: { type: number, description: Seconds into the Track }
+        savedAt: { type: string, format: date-time }
 
     PlayerEntry:
       type: object

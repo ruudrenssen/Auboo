@@ -120,6 +120,7 @@ func TestEveryRouteNeedsSignIn(t *testing.T) {
 		{"GET", "/audiobooks/x/download"}, {"GET", "/listeners"}, {"DELETE", "/session"},
 		{"GET", "/pair/waiting"}, {"POST", "/pair/confirm"}, {"GET", "/players"},
 		{"PATCH", "/players/x"}, {"DELETE", "/players/x"},
+		{"GET", "/audiobooks/x/progress"}, {"PUT", "/audiobooks/x/progress"}, {"GET", "/me/continue"},
 	} {
 		if code, _ := e.call(c, r.method, r.path, nil); code != 401 {
 			t.Errorf("%s %s without a Session: %d, want 401", r.method, r.path, code)

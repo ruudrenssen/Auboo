@@ -29,6 +29,10 @@ Apps and Devices never ask for a password (ADR 0003). They follow the OAuth devi
 
 Only the hashes of device codes and tokens are stored. `internal/api/pair_test.go` drives a fake App and Device through these steps.
 
+## Position
+
+`PUT /api/v1/audiobooks/{id}/progress` saves a Listener's Track and position with the time the Player reached it; the most recent save wins, so a Player that was offline can't move anyone back. The Web Player saves locally every 5 seconds, sends it every 15 seconds while playing and at once on pause, seek or closing the page, and on opening an Audiobook takes whichever copy is newer. Playback speed stays per Player.
+
 ## How the scanner reads the Library
 
 Each top-level folder of `AUBOO_LIBRARY_DIR` is a Library. Inside it, following `CONTEXT.md` and ADR 0004:
