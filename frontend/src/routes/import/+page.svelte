@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { invalidate } from '$app/navigation';
 	import { importActive, looksLikePlaylist, startImport, type PlaylistImport } from '#lib/api.ts';
+	import { percent, totalProgress } from '#lib/imports.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -29,6 +30,8 @@
 		return () => clearInterval(t);
 	});
 
+	const total = $derived(totalProgress(data.imports));
+
 	const urlOk = $derived(url.trim() === '' || looksLikePlaylist(url));
 
 	async function submit(e: SubmitEvent) {
@@ -56,7 +59,7 @@
 			case 'starting':
 				return 'Reading the playlist…';
 			case 'downloading':
-				return `Downloading: ${i.done + i.failed} of ${i.total} Tracks`;
+				return `Downloading: ${i.done + i.failed} of ${i.total} Tracks · ${percent(i.progress)}`;
 			case 'done':
 				return i.failed > 0 ? `Done: ${i.done} of ${i.done + i.failed} Tracks` : `Done: ${i.done} Tracks`;
 			case 'failed':
@@ -110,6 +113,22 @@
 </form>
 
 <h2>{data.me?.admin ? 'Imports' : 'Your imports'}</h2>
+{#if total}
+	<section class="card total" aria-label="Total progress">
+		<div class="row">
+			<strong>
+				{total.running === 1 ? '1 playlist importing' : `${total.running} playlists importing`}
+			</strong>
+			<strong class="pct">{percent(total.progress)}</strong>
+		</div>
+		<progress max="1" value={total.tracks > 0 ? total.progress : undefined}
+			>{percent(total.progress)}</progress
+		>
+		<p class="muted">
+			{total.tracks > 0 ? `${total.finished} of ${total.tracks} Tracks` : 'Reading the playlist…'}
+		</p>
+	</section>
+{/if}
 {#if data.imports.length === 0}
 	<p class="muted">Nothing imported yet.</p>
 {:else}
@@ -146,6 +165,7 @@
 
 <style>
 	.start,
+	.total,
 	.imports {
 		max-width: 40rem;
 	}
@@ -194,6 +214,20 @@
 	}
 	.imports p {
 		margin-bottom: 0;
+	}
+	.total {
+		margin-bottom: 1rem;
+		padding: 1rem;
+	}
+	.total progress {
+		height: 0.9rem;
+		margin: 0.6rem 0 0.25rem;
+	}
+	.total p {
+		margin: 0;
+	}
+	.pct {
+		font-variant-numeric: tabular-nums;
 	}
 	progress {
 		width: 100%;
