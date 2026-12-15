@@ -10,8 +10,9 @@ services:
       # Leave empty (and remove the metube service) to turn Playlist Import off.
       AUBOO_METUBE_URL: ${AUBOO_METUBE_URL-http://metube:8081}
     volumes:
-      # The service only reads the Library; metube is the one that writes.
-      - ${AUBOO_LIBRARY:?set AUBOO_LIBRARY to your audiobook folder}:/library:ro
+      # Writable so an Admin can add a Library (the service creates its empty
+      # folder, nothing else; ADR 0011). Add :ro to forbid that; metube still writes.
+      - ${AUBOO_LIBRARY:?set AUBOO_LIBRARY to your audiobook folder}:/library
       - auboo-data:/data
 
   web:

@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
 	"sync"
 	"time"
 
@@ -37,6 +36,8 @@ type Scanner struct {
 	Sink    Sink
 	Log     *slog.Logger
 	Workers int // parallel ffprobe runs; 0 means one per CPU
+	// Unlisted remembers Library Folders an Admin removed; nil means none.
+	Unlisted Unlister
 
 	mu       sync.Mutex
 	scanning map[string]bool
@@ -45,24 +46,23 @@ type Scanner struct {
 // ErrUnknownLibrary is returned for a Library id with no Library Folder.
 var ErrUnknownLibrary = errors.New("unknown library")
 
-// Libraries lists the Library Folders: the top-level folders of Root.
+// Libraries lists the Library Folders: the top-level folders of Root, less
+// those an Admin unlisted (ADR 0011).
 func (s *Scanner) Libraries() ([]Library, error) {
-	entries, err := os.ReadDir(s.Root)
+	all, err := s.folders()
 	if err != nil {
 		return nil, err
 	}
-	var libs []Library
-	for _, e := range entries {
-		if ignored(e.Name()) {
-			continue
-		}
-		abs := filepath.Join(s.Root, e.Name())
-		if info, err := os.Stat(abs); err != nil || !info.IsDir() {
-			continue
-		}
-		libs = append(libs, Library{ID: ID(e.Name()), Name: e.Name(), Path: abs})
+	hidden, err := s.unlisted(context.Background())
+	if err != nil {
+		return nil, err
 	}
-	sort.Slice(libs, func(i, j int) bool { return naturalLess(libs[i].Name, libs[j].Name) })
+	libs := all[:0]
+	for _, l := range all {
+		if !hidden[l.Name] {
+			libs = append(libs, l)
+		}
+	}
 	return libs, nil
 }
 

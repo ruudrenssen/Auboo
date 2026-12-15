@@ -137,6 +137,19 @@ export const getAudiobook = (id: string, f?: typeof fetch) =>
 export const startScan = (libraryId: string) =>
   send("POST", `/libraries/${encodeURIComponent(libraryId)}/scan`);
 
+// Admins add and remove Libraries (ADR 0011). Removing only unlists: the
+// Library Folder and its books stay on disk.
+export type UnlistedLibrary = { id: string; name: string };
+
+export const addLibrary = (name: string) =>
+  send<Library>("POST", "/libraries", { name });
+export const removeLibrary = (id: string) =>
+  send("DELETE", `/libraries/${encodeURIComponent(id)}`);
+export const listUnlistedLibraries = (f?: typeof fetch) =>
+  getJSON<{ libraries: UnlistedLibrary[] }>("/libraries/unlisted", f).then(
+    (r) => r.libraries,
+  );
+
 export const coverUrl = (id: string, size?: number) =>
   `${API_BASE}/audiobooks/${encodeURIComponent(id)}/cover${size ? `?size=${size}` : ""}`;
 

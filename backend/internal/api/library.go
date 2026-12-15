@@ -188,6 +188,12 @@ func (s *Server) startScan(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "No such Library")
 		return
 	}
+	s.scanInBackground(id)
+	w.WriteHeader(http.StatusAccepted)
+}
+
+// scanInBackground starts a Scan of one Library that outlives the request.
+func (s *Server) scanInBackground(id string) {
 	ctx := s.Ctx
 	if ctx == nil {
 		ctx = context.Background()
@@ -197,7 +203,6 @@ func (s *Server) startScan(w http.ResponseWriter, r *http.Request) {
 			s.logger().Error("scan failed", "library", id, "err", err)
 		}
 	}()
-	w.WriteHeader(http.StatusAccepted)
 }
 
 func (s *Server) getAudiobook(w http.ResponseWriter, r *http.Request) {

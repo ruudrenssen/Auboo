@@ -59,7 +59,7 @@ func run(log *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	scanner := &library.Scanner{Root: cfg.LibraryDir, Prober: probe.FFprobe{}, Cache: db, Sink: db, Log: log}
+	scanner := &library.Scanner{Root: cfg.LibraryDir, Prober: probe.FFprobe{}, Cache: db, Sink: db, Unlisted: db, Log: log}
 	go scanner.Run(ctx, cfg.ScanInterval)
 	go dropExpiredSessions(ctx, db, log)
 
