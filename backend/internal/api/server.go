@@ -22,6 +22,8 @@ type Server struct {
 	Store   *store.Store
 	Scanner *library.Scanner
 	Covers  *cover.Cache
+	// Transcoder runs ffmpeg for Streams in formats other than the original.
+	Transcoder *Transcoder
 	// Ctx bounds background work started by requests, such as a Scan.
 	Ctx context.Context
 }
@@ -36,6 +38,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST "+Prefix+"/libraries/{libraryId}/scan", s.startScan)
 	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}", s.getAudiobook)
 	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}/cover", s.getCover)
+	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}/tracks/{trackIndex}/stream", s.streamTrack)
+	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}/tracks/{trackIndex}/download", s.downloadTrack)
+	mux.HandleFunc("GET "+Prefix+"/audiobooks/{audiobookId}/download", s.downloadAudiobook)
 	mux.HandleFunc(Prefix+"/", s.notFound)
 	return mux
 }

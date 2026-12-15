@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"syscall"
 	"time"
 
@@ -54,7 +55,8 @@ func run(log *slog.Logger) error {
 
 	handler := (&api.Server{
 		Version: version, Log: log, Store: db, Scanner: scanner, Ctx: ctx,
-		Covers: &cover.Cache{Dir: filepath.Join(cfg.DataDir, "covers")},
+		Covers:     &cover.Cache{Dir: filepath.Join(cfg.DataDir, "covers")},
+		Transcoder: api.NewTranscoder(runtime.NumCPU()),
 	}).Handler()
 	srv := &http.Server{
 		Addr:              cfg.Listen,
