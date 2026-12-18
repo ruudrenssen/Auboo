@@ -228,13 +228,17 @@ export const setMayImport = (id: string, mayImport: boolean) =>
 // Playlist Import (ADR 0008, ADR 0009, ADR 0010).
 
 export type ImportStatus = "starting" | "downloading" | "done" | "failed";
+/** What a YouTube Import takes: one video, or a whole playlist. */
+export type ImportKind = "video" | "playlist";
+
 export type PlaylistImport = {
   id: string;
+  kind: ImportKind;
   url: string;
   libraryId: string;
   libraryName: string;
   listenerName: string;
-  /** The playlist's title; empty until metube has read it. */
+  /** The video's or playlist's title; empty until it is known. */
   title: string;
   status: ImportStatus;
   total: number;
@@ -251,23 +255,35 @@ export type PlaylistImport = {
 
 export const listImports = (f?: typeof fetch) =>
   getJSON<{ imports: PlaylistImport[] }>("/imports", f).then((r) => r.imports);
-export const startImport = (url: string, libraryId: string) =>
-  send<PlaylistImport>("POST", "/imports", { url, libraryId });
+export const startImport = (url: string, libraryId: string, kind: ImportKind) =>
+  send<PlaylistImport>("POST", "/imports", { url, libraryId, kind });
 
 /** Whether an Import is still running. */
 export const importActive = (i: PlaylistImport) =>
   i.status === "starting" || i.status === "downloading";
 
-/** Whether text looks like a YouTube playlist link (the service checks too). */
-export function looksLikePlaylist(text: string): boolean {
+/**
+ * What a YouTube link points at: a video, a playlist, or both (a video opened
+ * from a playlist); null when it is no YouTube video or playlist link. The
+ * service reads links the same way (importer.ParseLink).
+ */
+export function youtubeLink(text: string): { video: boolean; playlist: boolean } | null {
+  let u: URL;
   try {
-    const u = new URL(text.trim());
-    const host = u.hostname.toLowerCase();
-    const youtube = ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"];
-    return youtube.includes(host) && /^[A-Za-z0-9_-]{2,64}$/.test(u.searchParams.get("list") ?? "");
+    u = new URL(text.trim());
   } catch {
-    return false;
+    return null;
   }
+  const host = u.hostname.toLowerCase();
+  const youtube = ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"];
+  if (!["http:", "https:"].includes(u.protocol) || !youtube.includes(host)) return null;
+  const parts = u.pathname.replace(/^\/+|\/+$/g, "").split("/");
+  let v = u.searchParams.get("v") ?? "";
+  if (host === "youtu.be") v = parts[0];
+  else if (parts.length === 2 && (parts[0] === "shorts" || parts[0] === "live")) v = parts[1];
+  const video = /^[A-Za-z0-9_-]{11}$/.test(v);
+  const playlist = /^[A-Za-z0-9_-]{2,64}$/.test(u.searchParams.get("list") ?? "");
+  return video || playlist ? { video, playlist } : null;
 }
 
 /** Passwords need at least this many characters (the service checks too). */
