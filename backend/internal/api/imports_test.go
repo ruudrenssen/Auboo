@@ -119,7 +119,7 @@ func TestPlaylistImport(t *testing.T) {
 		t.Fatalf("/me after the tick: %v", me)
 	}
 	if code, _ := e.call(kid, "POST", "/imports", map[string]any{"url": "https://www.youtube.com/watch?v=abc", "libraryId": kids}); code != 400 {
-		t.Fatalf("a video, not a playlist: %d", code)
+		t.Fatalf("no valid video id or playlist: %d", code)
 	}
 	if code, _ := e.call(kid, "POST", "/imports", map[string]any{"url": link, "libraryId": fiction}); code != 404 {
 		t.Fatalf("into a Library Kid can't see: %d", code)
@@ -233,4 +233,62 @@ func waitStatus(t *testing.T, e *authEnv, c *http.Client, id, want string) map[s
 	}
 	t.Fatalf("Import never got to %s: %v", want, imp)
 	return nil
+}
+
+// A single video, a link with a video and its playlist, and a link that
+// isn't YouTube (ADR 0012).
+func TestVideoImportKinds(t *testing.T) {
+	s, root := newTestAPI(t)
+	fake := &fakeMetube{t: t, root: root}
+	mt := httptest.NewServer(fake)
+	t.Cleanup(mt.Close)
+	s.Importer = &importer.Importer{Metube: &importer.Client{Base: mt.URL}, Store: s.Store, Root: root}
+	srv := httptest.NewServer(s.Handler())
+	t.Cleanup(srv.Close)
+	e := &authEnv{t: t, srv: srv, db: s.Store}
+	admin := e.client()
+	e.call(admin, "POST", "/setup", credentials{"Rudy", "correct horse"})
+	_, body := e.call(admin, "GET", "/libraries", nil)
+	lib := body["libraries"].([]any)[0].(map[string]any)["id"].(string)
+	const watch = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+	lastAdded := func() map[string]any {
+		fake.mu.Lock()
+		defer fake.mu.Unlock()
+		return fake.added[len(fake.added)-1]
+	}
+
+	code, imp := e.call(admin, "POST", "/imports", map[string]any{"url": "https://youtu.be/dQw4w9WgXcQ", "libraryId": lib})
+	if code != 202 || imp["kind"] != "video" || imp["url"] != watch {
+		t.Fatalf("video: %d %v", code, imp)
+	}
+	imp = waitStatus(t, e, admin, imp["id"].(string), "downloading")
+	if imp["total"] != 1.0 || imp["title"] != "" {
+		t.Fatalf("video downloading: %v", imp)
+	}
+	if a := lastAdded(); a["url"] != watch || !strings.HasSuffix(a["folder"].(string), "/YouTube video dQw4w9WgXcQ") {
+		t.Fatalf("video sent to metube: %v", a)
+	}
+
+	both := watch + "&list=PLbedtime"
+	code, body = e.call(admin, "POST", "/imports", map[string]any{"url": both, "libraryId": lib})
+	if code != 400 || body["error"].(map[string]any)["code"] != "choose_kind" {
+		t.Fatalf("both without kind: %d %v", code, body)
+	}
+	code, imp = e.call(admin, "POST", "/imports", map[string]any{"url": both, "libraryId": lib, "kind": "playlist"})
+	if code != 202 || imp["kind"] != "playlist" || imp["url"] != "https://www.youtube.com/playlist?list=PLbedtime" {
+		t.Fatalf("both as playlist: %d %v", code, imp)
+	}
+	waitStatus(t, e, admin, imp["id"].(string), "downloading")
+	code, imp = e.call(admin, "POST", "/imports", map[string]any{"url": both, "libraryId": lib, "kind": "video"})
+	if code != 202 || imp["kind"] != "video" || imp["url"] != watch {
+		t.Fatalf("both as video: %d %v", code, imp)
+	}
+	waitStatus(t, e, admin, imp["id"].(string), "downloading")
+
+	for _, c := range []struct{ url, kind string }{{"https://vimeo.com/1", ""}, {watch, "playlist"}, {watch, "album"}} {
+		code, body = e.call(admin, "POST", "/imports", map[string]any{"url": c.url, "libraryId": lib, "kind": c.kind})
+		if code != 400 || body["error"].(map[string]any)["code"] != "invalid" {
+			t.Fatalf("%s as %q: %d %v", c.url, c.kind, code, body)
+		}
+	}
 }

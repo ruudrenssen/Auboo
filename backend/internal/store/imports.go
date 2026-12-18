@@ -28,6 +28,23 @@ CREATE TABLE IF NOT EXISTS imports (
 CREATE INDEX IF NOT EXISTS imports_listener ON imports(listener_id, created_at);
 `
 
+// Import kinds: one video, or a whole playlist.
+const (
+	ImportVideo    = "video"
+	ImportPlaylist = "playlist"
+)
+
+// migrateImports adds the kind column that came with single-video imports;
+// Imports from before are playlists.
+func migrateImports(db *sql.DB) error {
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('imports') WHERE name='kind'`).Scan(&n); err != nil || n > 0 {
+		return err
+	}
+	_, err := db.Exec(`ALTER TABLE imports ADD COLUMN kind TEXT NOT NULL DEFAULT 'playlist'`)
+	return err
+}
+
 // Import states, in the order an Import goes through them.
 const (
 	// ImportStarting: reading the playlist and handing it to metube.
@@ -40,14 +57,16 @@ const (
 	ImportFailed = "failed"
 )
 
-// Import is one Playlist Import (ADR 0008).
+// Import is one YouTube Import (ADR 0008): a video or a playlist.
 type Import struct {
-	ID           string
+	ID string
+	// Kind is ImportVideo or ImportPlaylist.
+	Kind         string
 	ListenerID   string
 	ListenerName string // filled in by Imports
 	LibraryID    string
 	URL          string
-	// Title is the playlist's title, once metube has read it.
+	// Title is the video's or playlist's title, once known.
 	Title string
 	// Folder is the Audiobook folder inside the Library Folder, once chosen.
 	Folder string
@@ -63,11 +82,11 @@ type Import struct {
 func (i Import) Active() bool { return i.Status == ImportStarting || i.Status == ImportDownloading }
 
 // CreateImport stores a new Import in the starting state.
-func (s *Store) CreateImport(ctx context.Context, listenerID, libraryID, url string, now time.Time) (Import, error) {
-	i := Import{ID: uuid.NewString(), ListenerID: listenerID, LibraryID: libraryID, URL: url,
+func (s *Store) CreateImport(ctx context.Context, listenerID, libraryID, kind, url string, now time.Time) (Import, error) {
+	i := Import{ID: uuid.NewString(), Kind: kind, ListenerID: listenerID, LibraryID: libraryID, URL: url,
 		Status: ImportStarting, CreatedAt: now.UTC().Truncate(time.Second)}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO imports(id, listener_id, library_id, url, status, created_at) VALUES(?,?,?,?,?,?)`,
-		i.ID, i.ListenerID, i.LibraryID, i.URL, i.Status, ts(i.CreatedAt))
+	_, err := s.db.ExecContext(ctx, `INSERT INTO imports(id, kind, listener_id, library_id, url, status, created_at) VALUES(?,?,?,?,?,?,?)`,
+		i.ID, i.Kind, i.ListenerID, i.LibraryID, i.URL, i.Status, ts(i.CreatedAt))
 	return i, err
 }
 
@@ -88,14 +107,14 @@ func (s *Store) SaveImport(ctx context.Context, i Import) error {
 	return nil
 }
 
-const importCols = `i.id, i.listener_id, COALESCE(l.name, ''), i.library_id, i.url, i.title, i.folder, i.status,
+const importCols = `i.id, i.kind, i.listener_id, COALESCE(l.name, ''), i.library_id, i.url, i.title, i.folder, i.status,
 	i.total, i.done, i.failed, i.error, i.created_at, i.finished_at`
 
 func scanImport(row interface{ Scan(...any) error }) (Import, error) {
 	var i Import
 	var created string
 	var finished sql.NullString
-	err := row.Scan(&i.ID, &i.ListenerID, &i.ListenerName, &i.LibraryID, &i.URL, &i.Title, &i.Folder, &i.Status,
+	err := row.Scan(&i.ID, &i.Kind, &i.ListenerID, &i.ListenerName, &i.LibraryID, &i.URL, &i.Title, &i.Folder, &i.Status,
 		&i.Total, &i.Done, &i.Failed, &i.Error, &created, &finished)
 	if errors.Is(err, sql.ErrNoRows) {
 		return i, ErrNotFound

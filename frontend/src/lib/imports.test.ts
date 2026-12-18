@@ -4,6 +4,7 @@ import { percent, totalProgress } from "./imports.ts";
 
 const imp = (p: Partial<PlaylistImport>): PlaylistImport => ({
   id: "x",
+  kind: "playlist",
   url: "",
   libraryId: "",
   libraryName: "",

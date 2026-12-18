@@ -1,27 +1,66 @@
 package importer
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
-func TestPlaylistURL(t *testing.T) {
-	ok := map[string]string{
-		"https://www.youtube.com/playlist?list=PLabc_-1":                 "https://www.youtube.com/playlist?list=PLabc_-1",
-		" https://youtube.com/watch?v=dQw4w9WgXcQ&list=PLx&index=3 ":     "https://www.youtube.com/playlist?list=PLx",
-		"https://m.youtube.com/playlist?list=OLAK5uy_abc":                "https://www.youtube.com/playlist?list=OLAK5uy_abc",
-		"https://music.youtube.com/playlist?list=RDCLAK5uy_k&feature=sh": "https://www.youtube.com/playlist?list=RDCLAK5uy_k",
-		"https://youtu.be/dQw4w9WgXcQ?list=PLshare":                      "https://www.youtube.com/playlist?list=PLshare",
+func TestParseLink(t *testing.T) {
+	ok := map[string]Link{
+		"https://www.youtube.com/playlist?list=PLabc_-1":                 {ListID: "PLabc_-1"},
+		" https://youtube.com/watch?v=dQw4w9WgXcQ&list=PLx&index=2 ":     {VideoID: "dQw4w9WgXcQ", ListID: "PLx"},
+		"https://m.youtube.com/playlist?list=OLAK5uy_abc":                {ListID: "OLAK5uy_abc"},
+		"https://music.youtube.com/playlist?list=RDCLAK5uy_k&feature=sh": {ListID: "RDCLAK5uy_k"},
+		"https://youtu.be/dQw4w9WgXcQ?list=PLshare":                      {VideoID: "dQw4w9WgXcQ", ListID: "PLshare"},
+		"https://youtu.be/dQw4w9WgXcQ":                                   {VideoID: "dQw4w9WgXcQ"},
+		"https://www.youtube.com/shorts/dQw4w9WgXcQ":                     {VideoID: "dQw4w9WgXcQ"},
+		"https://www.youtube.com/live/dQw4w9WgXcQ?si=x":                  {VideoID: "dQw4w9WgXcQ"},
+		"https://music.youtube.com/watch?v=dQw4w9WgXcQ":                  {VideoID: "dQw4w9WgXcQ"},
 	}
 	for in, want := range ok {
-		if got, err := PlaylistURL(in); err != nil || got != want {
-			t.Errorf("PlaylistURL(%q) = %q, %v; want %q", in, got, err, want)
+		if got, err := ParseLink(in); err != nil || got != want {
+			t.Errorf("ParseLink(%q) = %+v, %v; want %+v", in, got, err, want)
 		}
 	}
 	for _, in := range []string{
-		"", "PLabc", "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "https://evil.example/playlist?list=PLabc",
-		"ftp://youtube.com/playlist?list=PLabc", "https://www.youtube.com/playlist?list=PL%2F..%2Fx",
-		"https://youtube.com.evil.example/playlist?list=PLabc",
+		"", "dQw4w9WgXcQ", "PLabc", "https://www.youtube.com/watch?v=short",
+		"https://evil.example/watch?v=dQw4w9WgXcQ", "https://youtube.com.evil.example/playlist?list=PLabc",
+		"ftp://youtube.com/watch?v=dQw4w9WgXcQ", "https://www.youtube.com/",
+		"https://www.youtube.com/playlist?list=PL%2F..%2Fx",
 	} {
-		if got, err := PlaylistURL(in); err == nil {
-			t.Errorf("PlaylistURL(%q) = %q, want an error", in, got)
+		if got, err := ParseLink(in); !errors.Is(err, ErrNotYouTube) {
+			t.Errorf("ParseLink(%q) = %+v, %v; want ErrNotYouTube", in, got, err)
+		}
+	}
+}
+
+func TestResolve(t *testing.T) {
+	const video, both, list = "https://youtu.be/dQw4w9WgXcQ", "https://youtube.com/watch?v=dQw4w9WgXcQ&list=PLx", "https://youtube.com/playlist?list=PLx"
+	const watchURL, listURL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "https://www.youtube.com/playlist?list=PLx"
+	for _, c := range []struct{ raw, kind, wantKind, wantURL string }{
+		{video, "", KindVideo, watchURL},
+		{list, "", KindPlaylist, listURL},
+		{both, KindVideo, KindVideo, watchURL},
+		{both, KindPlaylist, KindPlaylist, listURL},
+		{video, KindVideo, KindVideo, watchURL},
+	} {
+		k, u, err := Resolve(c.raw, c.kind)
+		if err != nil || k != c.wantKind || u != c.wantURL {
+			t.Errorf("Resolve(%q, %q) = %q, %q, %v", c.raw, c.kind, k, u, err)
+		}
+	}
+	for _, c := range []struct {
+		raw, kind string
+		want      error
+	}{
+		{both, "", ErrChooseKind},
+		{video, KindPlaylist, ErrWrongKind},
+		{list, KindVideo, ErrWrongKind},
+		{video, "album", ErrWrongKind},
+		{"https://vimeo.com/1", "", ErrNotYouTube},
+	} {
+		if _, _, err := Resolve(c.raw, c.kind); !errors.Is(err, c.want) {
+			t.Errorf("Resolve(%q, %q) err = %v, want %v", c.raw, c.kind, err, c.want)
 		}
 	}
 }
@@ -32,11 +71,15 @@ func TestFolderName(t *testing.T) {
 		"a/b\\c":                                "a b c",
 		"  ..Hidden..  ":                        "Hidden",
 		"":                                      "YouTube playlist",
-		"@eaDir":                                "YouTube playlist eaDir",
-		"Tab\there":                             "Tab here",
+
+		"@eaDir":    "YouTube playlist eaDir",
+		"Tab\there": "Tab here",
 	} {
-		if got := FolderName(in); got != want {
+		if got := FolderName(in, "YouTube playlist "); got != want {
 			t.Errorf("FolderName(%q) = %q, want %q", in, got, want)
 		}
+	}
+	if got := FolderName("", "YouTube video dQw4w9WgXcQ"); got != "YouTube video dQw4w9WgXcQ" {
+		t.Errorf("FolderName with video fallback = %q", got)
 	}
 }

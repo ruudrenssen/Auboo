@@ -1,6 +1,12 @@
 <script lang="ts">
 	import { invalidate } from '$app/navigation';
-	import { importActive, looksLikePlaylist, startImport, type PlaylistImport } from '#lib/api.ts';
+	import {
+		importActive,
+		startImport,
+		youtubeLink,
+		type ImportKind,
+		type PlaylistImport
+	} from '#lib/api.ts';
 	import { percent, totalProgress } from '#lib/imports.ts';
 	import type { PageProps } from './$types';
 
@@ -10,6 +16,8 @@
 	const POLL_MS = 3000;
 
 	let url = $state('');
+	/** What to import from a link that names a video and its playlist; the Listener picks it. */
+	let chosen = $state<ImportKind | null>(null);
 	let libraryId = $state('');
 	let busy = $state(false);
 	let formError = $state<string | null>(null);
@@ -32,18 +40,33 @@
 
 	const total = $derived(totalProgress(data.imports));
 
-	const urlOk = $derived(url.trim() === '' || looksLikePlaylist(url));
+	const link = $derived(youtubeLink(url));
+	const urlOk = $derived(url.trim() === '' || link !== null);
+	/** The link names a video inside a playlist, so the Listener has to choose. */
+	const ask = $derived(link?.video === true && link.playlist);
+	const kind = $derived<ImportKind | null>(
+		link === null ? null : ask ? chosen : link.video ? 'video' : 'playlist'
+	);
+	// A new link asks afresh.
+	$effect(() => {
+		void url;
+		chosen = null;
+	});
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
 		formError = null;
-		if (!looksLikePlaylist(url)) {
-			formError = 'Paste the link of a YouTube playlist: it has list= in it.';
+		if (link === null) {
+			formError = 'Paste the link of a YouTube video or playlist.';
+			return;
+		}
+		if (kind === null) {
+			formError = 'Choose: only this video, or the whole playlist.';
 			return;
 		}
 		busy = true;
 		try {
-			await startImport(url.trim(), libraryId);
+			await startImport(url.trim(), libraryId, kind);
 			localStorage.setItem('auboo.import.library', libraryId);
 			url = '';
 			await invalidate('app:imports');
@@ -57,11 +80,11 @@
 	function statusText(i: PlaylistImport) {
 		switch (i.status) {
 			case 'starting':
-				return 'Reading the playlist…';
+				return i.kind === 'video' ? 'Reading the video…' : 'Reading the playlist…';
 			case 'downloading':
 				return `Downloading: ${i.done + i.failed} of ${i.total} Tracks · ${percent(i.progress)}`;
 			case 'done':
-				return i.failed > 0 ? `Done: ${i.done} of ${i.done + i.failed} Tracks` : `Done: ${i.done} Tracks`;
+				return i.failed > 0 ? `Done: ${i.done} of ${i.done + i.failed} Tracks` : i.done === 1 ? 'Done: 1 Track' : `Done: ${i.done} Tracks`;
 			case 'failed':
 				return 'Failed';
 		}
@@ -73,26 +96,48 @@
 
 <svelte:head><title>Import · Auboo</title></svelte:head>
 
-<h1>Import a playlist</h1>
+<h1>Import from YouTube</h1>
 
 <form class="card start" onsubmit={submit}>
 	<p class="muted">
-		Paste the link of a YouTube playlist. Each video becomes one Track of a new Audiobook, in
-		playlist order.
+		Paste the link of a YouTube video or playlist. A video becomes an Audiobook with one Track; a
+		playlist becomes an Audiobook with one Track per video, in playlist order. YouTube chapters
+		become Chapters.
 	</p>
 	<label class="field">
-		Playlist link
+		YouTube link
 		<input
 			type="url"
 			bind:value={url}
-			placeholder="https://www.youtube.com/playlist?list=…"
+			placeholder="https://www.youtube.com/watch?v=…"
 			autocomplete="off"
 			aria-invalid={!urlOk}
 			required
 		/>
 	</label>
 	{#if !urlOk}
-		<p class="error hint">That isn't a playlist link yet: it needs list= in it.</p>
+		<p class="error hint">That isn't a YouTube video or playlist link yet.</p>
+	{/if}
+	{#if ask}
+		<div class="choice" role="group" aria-labelledby="choice-label">
+			<p id="choice-label">This video is part of a playlist.</p>
+			<div class="buttons">
+				<button
+					type="button"
+					class="button"
+					class:primary={chosen === 'video'}
+					aria-pressed={chosen === 'video'}
+					onclick={() => (chosen = 'video')}>Only this video</button
+				>
+				<button
+					type="button"
+					class="button"
+					class:primary={chosen === 'playlist'}
+					aria-pressed={chosen === 'playlist'}
+					onclick={() => (chosen = 'playlist')}>Whole playlist</button
+				>
+			</div>
+		</div>
 	{/if}
 	{#if data.libraries.length === 0}
 		<p class="error">You don't see any Library yet, so there is nowhere to import into. Ask the Admin.</p>
@@ -107,7 +152,7 @@
 		</label>
 	{/if}
 	{#if formError}<p class="error" role="alert">{formError}</p>{/if}
-	<button class="button primary" disabled={busy || data.libraries.length === 0}>
+	<button class="button primary" disabled={busy || data.libraries.length === 0 || (ask && !chosen)}>
 		{busy ? 'Starting…' : 'Import'}
 	</button>
 </form>
@@ -117,7 +162,7 @@
 	<section class="card total" aria-label="Total progress">
 		<div class="row">
 			<strong>
-				{total.running === 1 ? '1 playlist importing' : `${total.running} playlists importing`}
+				{total.running === 1 ? '1 import running' : `${total.running} imports running`}
 			</strong>
 			<strong class="pct">{percent(total.progress)}</strong>
 		</div>
@@ -125,7 +170,7 @@
 			>{percent(total.progress)}</progress
 		>
 		<p class="muted">
-			{total.tracks > 0 ? `${total.finished} of ${total.tracks} Tracks` : 'Reading the playlist…'}
+			{total.tracks > 0 ? `${total.finished} of ${total.tracks} Tracks` : 'Reading the link…'}
 		</p>
 	</section>
 {/if}
@@ -137,7 +182,7 @@
 			<li class="card">
 				<div class="row">
 					<div class="what">
-						<strong>{i.title || 'YouTube playlist'}</strong>
+						<strong>{i.title || (i.kind === 'video' ? 'YouTube video' : 'YouTube playlist')}</strong>
 						<div class="muted">
 							into {i.libraryName || 'a Library that is gone'}
 							{#if data.me?.admin}· by {i.listenerName}{/if}
@@ -164,6 +209,17 @@
 {/if}
 
 <style>
+	.choice {
+		margin-bottom: 1rem;
+	}
+	.choice p {
+		margin: 0 0 0.5rem;
+	}
+	.choice .buttons {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
 	.start,
 	.total,
 	.imports {

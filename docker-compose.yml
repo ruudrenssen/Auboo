@@ -40,6 +40,8 @@ services:
       DOWNLOAD_DIR: /library
       AUDIO_DOWNLOAD_DIR: /library
       OUTPUT_TEMPLATE_PLAYLIST: "%(playlist_index)03d - %(title)s.%(ext)s"
+      # A single video lands in <Library Folder>/<video title>/<video title>.m4a (ADR 0012).
+      OUTPUT_TEMPLATE: "%(title)s.%(ext)s"
       CUSTOM_DIRS: "true"
       CREATE_CUSTOM_DIRS: "true"
       # Half-downloaded files stay out of the Library. metube keeps its queue in

@@ -65,6 +65,10 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("create schema: %w", err)
 	}
+	if err := migrateImports(db); err != nil {
+		db.Close()
+		return nil, err
+	}
 	if err := migrateListeners(db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migrate: %w", err)

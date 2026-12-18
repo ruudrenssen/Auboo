@@ -40,6 +40,8 @@ Decisions: imports land in a Library the Listener picks (ADR 0008), metube runs 
 2. **metube sidecar and the Import API** (built in PR #16). metube joins the Compose file, the library mount becomes writable for metube only, and the service gets `POST /api/imports` and `GET /api/imports`. The service sends the playlist to metube with the folder and file names from ADR 0008, follows its progress, and scans the Library when all Tracks are done. Tests run against a fake metube.
 3. **Import page** (built in PR #17). An Import page in the Web Player: paste a playlist URL, pick a Library, then see each import's progress and a link to the Audiobook when it's ready.
 
+4. **Single videos** (ADR 0012). The Import page also takes a link to one video, which becomes its own Audiobook with one Track. A link to a video inside a playlist asks "Only this video" or "Whole playlist". YouTube chapters are kept as Chapters.
+
 ## Managing Libraries
 An Admin adds and removes Libraries on the **Libraries** page (ADR 0011). Add creates the empty Library Folder, or lists a removed one again. Remove only unlists: the folder and its books stay on disk.
 

@@ -150,9 +150,9 @@
 				{/if}
 			</fieldset>
 			<fieldset class="access">
-				<legend>Playlist Import</legend>
+				<legend>YouTube Import</legend>
 				{#if l.admin}
-					<p class="muted">Admins can always import playlists.</p>
+					<p class="muted">Admins can always import from YouTube.</p>
 				{:else}
 					<label class="check">
 						<input
@@ -160,7 +160,7 @@
 							checked={l.mayImport}
 							onchange={(e) => saveMayImport(l, e.currentTarget.checked)}
 						/>
-						May import playlists, into the Libraries {l.name} sees
+						May import from YouTube, into the Libraries {l.name} sees
 					</label>
 				{/if}
 			</fieldset>
