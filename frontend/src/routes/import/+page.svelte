@@ -157,7 +157,7 @@
 		</div>
 	{/if}
 	{#if data.libraries.length === 0}
-		<p class="error">You don't see any Library yet, so there is nowhere to import into. Ask the Admin.</p>
+		<p class="error">Ask the administrator to add libraries before you can listen to or import audiobooks.</p>
 	{:else}
 		<label class="field">
 			Into Library

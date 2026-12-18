@@ -12,5 +12,5 @@
 	</p>
 {:else}
 	<h1>No Libraries for you yet</h1>
-	<p>Your Admin decides which Libraries you see. Ask them to give you Library Access.</p>
+	<p>Ask the administrator to add libraries before you can listen to or import audiobooks.</p>
 {/if}
