@@ -72,7 +72,7 @@ func (s *Server) startImport(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &body) {
 		return
 	}
-	u, err := importer.PlaylistURL(body.URL)
+	_, u, err := importer.Resolve(body.URL, importer.KindPlaylist)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid", "Paste the link of a YouTube playlist: it has list= in it")
 		return

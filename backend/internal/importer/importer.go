@@ -7,10 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -19,9 +17,6 @@ import (
 	"github.com/ruudrenssen/auboo/backend/internal/library"
 	"github.com/ruudrenssen/auboo/backend/internal/store"
 )
-
-// ErrNotAPlaylist is returned for a URL that is not a YouTube playlist.
-var ErrNotAPlaylist = errors.New("not a YouTube playlist URL")
 
 // Importer runs Playlist Imports: it hands each playlist to metube, follows
 // the downloads and scans the Library when they are done.
@@ -43,29 +38,6 @@ type Importer struct {
 	progress map[string]float64 // import id → 0..1, while downloading
 	wake     chan struct{}
 }
-
-// PlaylistURL checks that raw is a YouTube playlist link and returns it in
-// one plain form, https://www.youtube.com/playlist?list=<id>. A link to a
-// video inside a playlist counts, so a Listener can paste what the share
-// button gives.
-func PlaylistURL(raw string) (string, error) {
-	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") {
-		return "", ErrNotAPlaylist
-	}
-	switch strings.ToLower(u.Hostname()) {
-	case "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be":
-	default:
-		return "", ErrNotAPlaylist
-	}
-	list := u.Query().Get("list")
-	if !playlistID.MatchString(list) {
-		return "", ErrNotAPlaylist
-	}
-	return "https://www.youtube.com/playlist?list=" + list, nil
-}
-
-var playlistID = regexp.MustCompile(`^[A-Za-z0-9_-]{2,64}$`)
 
 func (im *Importer) now() time.Time {
 	if im.Now != nil {
