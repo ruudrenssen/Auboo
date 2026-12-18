@@ -334,7 +334,8 @@ paths:
       tags: [imports]
       summary: List Playlist Imports
       description: |
-        The caller's 50 latest Playlist Imports, newest first; an Admin sees everyone's.
+        The caller's 5 latest Imports that they haven't dismissed, newest first, plus any older
+        Import that is still running; an Admin sees everyone's.
         Answers 404 when the caller is not an Importer or Playlist Import is off (ADR 0009, ADR 0010).
       operationId: listImports
       responses:
@@ -407,6 +408,31 @@ paths:
               schema: { $ref: '#/components/schemas/Import' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /imports/{importId}/dismiss:
+    post:
+      tags: [imports]
+      summary: Take a finished Import off the caller's list
+      description: |
+        Hides the Import from `GET /imports` for the caller only; others who can see it still do,
+        and the Audiobook stays. Only the Listener who started it, or an Admin, can dismiss it.
+        A running Import can't be dismissed (409, code `running`).
+      operationId: dismissImport
+      parameters:
+        - name: importId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '204':
+          description: Dismissed
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: The Import is still running
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorBody' }
 
   /pair:
     post:

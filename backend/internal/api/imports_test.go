@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/ruudrenssen/auboo/backend/internal/importer"
+	"github.com/ruudrenssen/auboo/backend/internal/store"
 )
 
 // fakeMetube answers the parts of metube's API that Playlist Import uses.
@@ -290,5 +291,87 @@ func TestVideoImportKinds(t *testing.T) {
 		if code != 400 || body["error"].(map[string]any)["code"] != "invalid" {
 			t.Fatalf("%s as %q: %d %v", c.url, c.kind, code, body)
 		}
+	}
+}
+
+// The list shows the five newest Imports plus any still running, and a
+// Listener can click finished ones away without hiding them from others.
+func TestImportListTrimAndDismiss(t *testing.T) {
+	s, root := newTestAPI(t)
+	s.Importer = &importer.Importer{Metube: &importer.Client{Base: "http://127.0.0.1:1"}, Store: s.Store, Root: root}
+	srv := httptest.NewServer(s.Handler())
+	t.Cleanup(srv.Close)
+	e := &authEnv{t: t, srv: srv, db: s.Store}
+	admin := e.client()
+	e.call(admin, "POST", "/setup", credentials{"Rudy", "correct horse"})
+	_, kidBody := e.call(admin, "POST", "/listeners", map[string]any{"name": "Kid", "password": "kid-password"})
+	kidID := kidBody["id"].(string)
+	e.call(admin, "PUT", "/listeners/"+kidID+"/import", map[string]any{"mayImport": true})
+	kid := e.client()
+	e.call(kid, "POST", "/session", credentials{"Kid", "kid-password"})
+
+	ctx := context.Background()
+	start := time.Now().Add(-time.Hour)
+	var ids []string // oldest first
+	for n := 0; n < 7; n++ {
+		imp, err := s.Store.CreateImport(ctx, kidID, "lib", store.ImportVideo, "https://youtu.be/x", start.Add(time.Duration(n)*time.Minute))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n > 0 { // the oldest one is still running
+			imp.Status = store.ImportDone
+			if err := s.Store.SaveImport(ctx, imp); err != nil {
+				t.Fatal(err)
+			}
+		}
+		ids = append(ids, imp.ID)
+	}
+	list := func(c *http.Client) []string {
+		_, body := e.call(c, "GET", "/imports", nil)
+		var out []string
+		for _, i := range body["imports"].([]any) {
+			out = append(out, i.(map[string]any)["id"].(string))
+		}
+		return out
+	}
+	want := func(c *http.Client, idx ...int) {
+		t.Helper()
+		var w []string
+		for _, n := range idx {
+			w = append(w, ids[n])
+		}
+		if got := list(c); strings.Join(got, ",") != strings.Join(w, ",") {
+			t.Fatalf("list = %v, want %v", got, w)
+		}
+	}
+
+	// Five newest, plus the old one that is still running.
+	want(kid, 6, 5, 4, 3, 2, 0)
+
+	if code, _ := e.call(kid, "POST", "/imports/"+ids[0]+"/dismiss", nil); code != 409 {
+		t.Fatalf("dismiss a running Import: %d", code)
+	}
+	if code, _ := e.call(kid, "POST", "/imports/"+ids[6]+"/dismiss", nil); code != 204 {
+		t.Fatalf("dismiss: %d", code)
+	}
+	want(kid, 5, 4, 3, 2, 1, 0)
+	// The Admin still sees it, and their own dismissal doesn't touch Kid's list.
+	want(admin, 6, 5, 4, 3, 2, 0)
+	e.call(admin, "POST", "/imports/"+ids[5]+"/dismiss", nil)
+	want(admin, 6, 4, 3, 2, 1, 0)
+	want(kid, 5, 4, 3, 2, 1, 0)
+
+	// Someone else's Import can't be dismissed by a Listener who can't see it.
+	e.call(admin, "POST", "/listeners", map[string]any{"name": "Sam", "password": "sam-password"})
+	_, ls := e.call(admin, "GET", "/listeners", nil)
+	for _, l := range ls["listeners"].([]any) {
+		if m := l.(map[string]any); m["name"] == "Sam" {
+			e.call(admin, "PUT", "/listeners/"+m["id"].(string)+"/import", map[string]any{"mayImport": true})
+		}
+	}
+	sam := e.client()
+	e.call(sam, "POST", "/session", credentials{"Sam", "sam-password"})
+	if code, _ := e.call(sam, "POST", "/imports/"+ids[4]+"/dismiss", nil); code != 404 {
+		t.Fatalf("Sam dismisses Kid's Import: %d", code)
 	}
 }

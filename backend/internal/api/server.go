@@ -73,6 +73,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+Prefix+"/imports", s.signedIn(s.listImports))
 	mux.HandleFunc("POST "+Prefix+"/imports", s.signedIn(s.startImport))
 	mux.HandleFunc("GET "+Prefix+"/imports/{importId}", s.signedIn(s.getImport))
+	mux.HandleFunc("POST "+Prefix+"/imports/{importId}/dismiss", s.signedIn(s.dismissImport))
 
 	// Admins only.
 	mux.HandleFunc("POST "+Prefix+"/libraries", s.adminOnly(s.addLibrary))
