@@ -137,11 +137,13 @@ func (c *Client) Browse(ctx context.Context, url string) (Playlist, error) {
 }
 
 // Add implements Metube. Audio is kept as M4A, which is what YouTube serves
-// (ADR 0008); the file names come from metube's OUTPUT_TEMPLATE_PLAYLIST.
+// (ADR 0008); the file names come from metube's OUTPUT_TEMPLATE_PLAYLIST, or
+// OUTPUT_TEMPLATE for a single video. audio_tags with_cover makes metube
+// write the tags, cover and YouTube's chapters into the file (ADR 0012).
 func (c *Client) Add(ctx context.Context, url, folder string) error {
 	var r statusReply
 	err := c.do(ctx, http.MethodPost, "/add", map[string]any{
-		"url": url, "download_type": "audio", "format": "m4a", "quality": "best",
+		"url": url, "download_type": "audio", "format": "m4a", "quality": "best", "audio_tags": "with_cover",
 		"folder": folder, "auto_start": true, "playlist_item_limit": 0,
 	}, &r)
 	if err != nil {

@@ -71,11 +71,15 @@ func TestFolderName(t *testing.T) {
 		"a/b\\c":                                "a b c",
 		"  ..Hidden..  ":                        "Hidden",
 		"":                                      "YouTube playlist",
-		"@eaDir":                                "YouTube playlist eaDir",
-		"Tab\there":                             "Tab here",
+
+		"@eaDir":    "YouTube playlist eaDir",
+		"Tab\there": "Tab here",
 	} {
-		if got := FolderName(in); got != want {
+		if got := FolderName(in, "YouTube playlist "); got != want {
 			t.Errorf("FolderName(%q) = %q, want %q", in, got, want)
 		}
+	}
+	if got := FolderName("", "YouTube video dQw4w9WgXcQ"); got != "YouTube video dQw4w9WgXcQ" {
+		t.Errorf("FolderName with video fallback = %q", got)
 	}
 }

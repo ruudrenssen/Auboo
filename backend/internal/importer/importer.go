@@ -1,5 +1,5 @@
-// Package importer turns YouTube playlists into Audiobooks through metube
-// (Playlist Import, ADR 0008 and ADR 0009).
+// Package importer turns YouTube videos and playlists into Audiobooks
+// through metube (YouTube Import, ADR 0008, ADR 0009 and ADR 0012).
 package importer
 
 import (
@@ -18,10 +18,13 @@ import (
 	"github.com/ruudrenssen/auboo/backend/internal/store"
 )
 
-// Importer runs Playlist Imports: it hands each playlist to metube, follows
-// the downloads and scans the Library when they are done.
+// Importer runs YouTube Imports: it hands each video or playlist to metube,
+// follows the downloads and scans the Library when they are done.
 type Importer struct {
 	Metube Metube
+	// Titles names the folder of a single video; nil, or a failed lookup,
+	// gives "YouTube video <id>".
+	Titles VideoTitles
 	Store  *store.Store
 	// Root is the folder that holds the Library Folders, as the service sees it.
 	Root string
@@ -53,10 +56,11 @@ func (im *Importer) logger() *slog.Logger {
 	return slog.Default()
 }
 
-// Start begins a Playlist Import of a normalized playlist URL into a Library.
-// It returns at once; the work goes on in the background under ctx.
-func (im *Importer) Start(ctx context.Context, listenerID string, lib library.Library, playlistURL string) (store.Import, error) {
-	imp, err := im.Store.CreateImport(ctx, listenerID, lib.ID, playlistURL, im.now())
+// Start begins a YouTube Import of a kind and its plain URL, as Resolve
+// gives them, into a Library. It returns at once; the work goes on in the
+// background under ctx.
+func (im *Importer) Start(ctx context.Context, listenerID string, lib library.Library, kind, url string) (store.Import, error) {
+	imp, err := im.Store.CreateImport(ctx, listenerID, lib.ID, kind, url, im.now())
 	if err != nil {
 		return imp, err
 	}
@@ -64,15 +68,30 @@ func (im *Importer) Start(ctx context.Context, listenerID string, lib library.Li
 	return imp, nil
 }
 
-// begin reads the playlist, picks the Audiobook folder and hands the playlist to metube.
+// begin reads the title, picks the Audiobook folder and hands the video or
+// playlist to metube.
 func (im *Importer) begin(ctx context.Context, imp store.Import, lib library.Library) {
-	pl, err := im.Metube.Browse(ctx, imp.URL)
-	if err != nil {
-		im.fail(ctx, imp, err)
-		return
+	fallback := "YouTube playlist "
+	if imp.Kind == store.ImportVideo {
+		l, _ := ParseLink(imp.URL)
+		fallback = "YouTube video " + l.VideoID
+		imp.Total = 1
+		if im.Titles != nil {
+			title, err := im.Titles.VideoTitle(ctx, imp.URL)
+			if err != nil {
+				im.logger().Info("video title lookup failed", "url", imp.URL, "err", err)
+			}
+			imp.Title = title
+		}
+	} else {
+		pl, err := im.Metube.Browse(ctx, imp.URL)
+		if err != nil {
+			im.fail(ctx, imp, err)
+			return
+		}
+		imp.Title, imp.Total = pl.Title, pl.Entries
 	}
-	imp.Title, imp.Total = pl.Title, pl.Entries
-	folder, err := im.reserveFolder(ctx, &imp, lib)
+	folder, err := im.reserveFolder(ctx, &imp, lib, fallback)
 	if err != nil {
 		im.fail(ctx, imp, err)
 		return
@@ -86,13 +105,13 @@ func (im *Importer) begin(ctx context.Context, imp store.Import, lib library.Lib
 	if err := im.Store.SaveImport(ctx, imp); err != nil {
 		im.logger().Error("save import", "err", err)
 	}
-	im.logger().Info("playlist import started", "title", imp.Title, "library", lib.Name, "folder", folder, "tracks", imp.Total)
+	im.logger().Info("youtube import started", "kind", imp.Kind, "title", imp.Title, "library", lib.Name, "folder", folder, "tracks", imp.Total)
 	im.poke()
 }
 
-// reserveFolder picks a folder name from the playlist title that is not yet
+// reserveFolder picks a folder name from the title that is not yet
 // used in the Library Folder, nor by another running Import, and saves it.
-func (im *Importer) reserveFolder(ctx context.Context, imp *store.Import, lib library.Library) (string, error) {
+func (im *Importer) reserveFolder(ctx context.Context, imp *store.Import, lib library.Library, fallback string) (string, error) {
 	im.mu.Lock()
 	defer im.mu.Unlock()
 	active, err := im.Store.ActiveImports(ctx)
@@ -105,7 +124,7 @@ func (im *Importer) reserveFolder(ctx context.Context, imp *store.Import, lib li
 			taken[strings.ToLower(a.Folder)] = true
 		}
 	}
-	base := FolderName(imp.Title)
+	base := FolderName(imp.Title, fallback)
 	name := base
 	for n := 2; ; n++ {
 		_, err := os.Lstat(filepath.Join(im.Root, lib.Name, name))
@@ -121,8 +140,9 @@ func (im *Importer) reserveFolder(ctx context.Context, imp *store.Import, lib li
 	return name, im.Store.SaveImport(ctx, *imp)
 }
 
-// FolderName turns a playlist title into a safe folder name.
-func FolderName(title string) string {
+// FolderName turns a title into a safe folder name. An empty name, or one
+// that starts with @, gets fallback put in front.
+func FolderName(title, fallback string) string {
 	var b strings.Builder
 	for _, r := range title {
 		switch {
@@ -138,7 +158,7 @@ func FolderName(title string) string {
 	}
 	name = strings.Trim(name, ". ")
 	if name == "" || name[0] == '@' {
-		name = "YouTube playlist " + strings.TrimLeft(name, "@")
+		name = fallback + strings.TrimLeft(name, "@")
 		name = strings.TrimSpace(name)
 	}
 	return name
@@ -147,7 +167,7 @@ func FolderName(title string) string {
 func (im *Importer) fail(ctx context.Context, imp store.Import, err error) {
 	msg := err.Error()
 	if !IsRefused(err) {
-		im.logger().Error("playlist import failed", "url", imp.URL, "err", err)
+		im.logger().Error("youtube import failed", "url", imp.URL, "err", err)
 		msg = "metube could not be reached. Is it running?"
 	}
 	now := im.now().UTC().Truncate(time.Second)
@@ -199,7 +219,7 @@ func (im *Importer) Run(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := im.Check(ctx); err != nil && ctx.Err() == nil {
-			im.logger().Warn("checking playlist imports", "err", err)
+			im.logger().Warn("checking youtube imports", "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -320,7 +340,7 @@ func (im *Importer) finish(ctx context.Context, imp store.Import, firstErr strin
 			}
 		}
 		if err := im.Scan(ctx, imp.LibraryID); err != nil {
-			im.logger().Error("scan after playlist import", "err", err)
+			im.logger().Error("scan after youtube import", "err", err)
 		}
 	}
 	now := im.now().UTC().Truncate(time.Second)
@@ -334,7 +354,7 @@ func (im *Importer) finish(ctx context.Context, imp store.Import, firstErr strin
 	if err := im.Store.SaveImport(ctx, imp); err != nil {
 		im.logger().Error("save import", "err", err)
 	}
-	im.logger().Info("playlist import done", "title", imp.Title, "tracks", imp.Done, "failed", imp.Failed)
+	im.logger().Info("youtube import done", "title", imp.Title, "tracks", imp.Done, "failed", imp.Failed)
 }
 
 // AudiobookID is the id the Scan gives the Audiobook of a finished Import.

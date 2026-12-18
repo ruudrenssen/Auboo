@@ -76,11 +76,11 @@ func run(log *slog.Logger) error {
 	var imports *importer.Importer
 	if cfg.MetubeURL != "" {
 		imports = &importer.Importer{
-			Metube: &importer.Client{Base: cfg.MetubeURL}, Store: db, Root: cfg.LibraryDir,
+			Metube: &importer.Client{Base: cfg.MetubeURL}, Titles: &importer.OEmbed{}, Store: db, Root: cfg.LibraryDir,
 			Scan: scanner.ScanLibrary, Scanning: scanner.IsScanning, Log: log,
 		}
 		go imports.Run(ctx)
-		log.Info("playlist import on", "metube", cfg.MetubeURL)
+		log.Info("youtube import on", "metube", cfg.MetubeURL)
 	}
 
 	handler := (&api.Server{

@@ -102,7 +102,7 @@ func (s *Server) startImport(w http.ResponseWriter, r *http.Request) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	imp, err := s.Importer.Start(ctx, l.ID, *lib, u)
+	imp, err := s.Importer.Start(ctx, l.ID, *lib, importer.KindPlaylist, u)
 	if err != nil {
 		s.internalError(w, err)
 		return
