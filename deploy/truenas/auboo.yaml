@@ -1,0 +1,53 @@
+# Auboo for TrueNAS Community Edition (25.04 and later): Apps > Discover >
+# ⋮ > Install via YAML. Paste this file and change the lines marked CHANGE.
+# Step by step, including datasets and permissions: docs/truenas.md
+#
+# Differences from docker-compose.yml: TrueNAS reads no .env file and can't
+# build images, so paths are written out, images are pulled from GHCR, and
+# everything runs as TrueNAS's own "apps" user (568) instead of 1000.
+services:
+  service:
+    image: ghcr.io/ruudrenssen/auboo-service:latest
+    # Stopping and starting the app in TrueNAS then fetches the newest version.
+    pull_policy: always
+    restart: unless-stopped
+    user: "568:568"
+    environment:
+      AUBOO_METUBE_URL: http://metube:8081
+    volumes:
+      # CHANGE: the dataset that holds your Library Folders.
+      - /mnt/tank/audiobooks:/library
+      # CHANGE: a dataset for Auboo's own data (accounts, positions, index).
+      - /mnt/tank/apps/auboo:/data
+
+  web:
+    image: ghcr.io/ruudrenssen/auboo-web:latest
+    pull_policy: always
+    restart: unless-stopped
+    depends_on:
+      - service
+    ports:
+      # The Web Player is at http://<truenas-ip>:8080. Change the first number
+      # if another app already uses 8080.
+      - "8080:80"
+
+  # Downloads YouTube videos and playlists for YouTube Import. Remove this
+  # block and set AUBOO_METUBE_URL to "" above to turn YouTube Import off.
+  # The settings match docker-compose.yml; Auboo relies on every one of them.
+  metube:
+    image: ghcr.io/alexta69/metube:latest
+    pull_policy: always
+    restart: unless-stopped
+    user: "568:568"
+    environment:
+      DOWNLOAD_DIR: /library
+      AUDIO_DOWNLOAD_DIR: /library
+      OUTPUT_TEMPLATE_PLAYLIST: "%(playlist_index)03d - %(title)s.%(ext)s"
+      OUTPUT_TEMPLATE: "%(title)s.%(ext)s"
+      CUSTOM_DIRS: "true"
+      CREATE_CUSTOM_DIRS: "true"
+      TEMP_DIR: /tmp/metube
+      STATE_DIR: /library/.metube
+    volumes:
+      # CHANGE: the same dataset as the service's /library above.
+      - /mnt/tank/audiobooks:/library

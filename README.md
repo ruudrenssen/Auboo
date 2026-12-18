@@ -95,6 +95,9 @@ New files are picked up every 30 minutes (`AUBOO_SCAN_INTERVAL`), or at once wit
 - **"Permission denied: '/tmp/metube/…'" after the first version of YouTube Import (then called Playlist Import):** metube used to create its folders as root. Update, then run `sudo chown -R 1000:1000 /path/to/audiobooks/.metube` once (or delete that folder) and `docker compose up -d`.
 - **After pulling new code:** run `docker compose up -d --build` again.
 
+### TrueNAS Community Edition
+Install Auboo as a custom app from [`deploy/truenas/auboo.yaml`](deploy/truenas/auboo.yaml). [`docs/truenas.md`](docs/truenas.md) walks through GHCR access, datasets and permissions, the install and updating.
+
 ### Without Docker (for development)
 ```sh
 cd backend && AUBOO_LIBRARY_DIR=/path/to/audiobooks AUBOO_DATA_DIR=/tmp/auboo go run ./cmd/auboo   # needs ffmpeg
