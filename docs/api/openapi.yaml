@@ -353,11 +353,13 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [imports]
-      summary: Start a Playlist Import
+      summary: Start a YouTube Import
       description: |
-        Hands a YouTube playlist to metube, which downloads it into a new Audiobook folder in the
-        Library, named after the playlist (ADR 0008). Any YouTube link with `list=` works, such as
-        a video opened from a playlist. The Import starts in `starting` and moves on in the
+        Hands a YouTube video or playlist to metube, which downloads it into a new Audiobook folder
+        in the Library, named after the video or playlist (ADR 0008, ADR 0012). A link that names
+        only a video (`watch?v=`, `youtu.be/`, `/shorts/`, `/live/`) or only a playlist (`list=`)
+        needs no `kind`. A link that names both, such as a video opened from a playlist, needs
+        `kind`, or the answer is 400 with code `choose_kind`. The Import starts in `starting` and moves on in the
         background; when it is `done`, the Library has been scanned and `audiobookId` is set.
       operationId: startImport
       requestBody:
@@ -369,6 +371,10 @@ paths:
               required: [url, libraryId]
               properties:
                 url: { type: string, examples: ['https://www.youtube.com/playlist?list=PL0123456789'] }
+                kind:
+                  type: string
+                  enum: [video, playlist]
+                  description: What to import from a link that names a video and its playlist
                 libraryId:
                   type: string
                   description: A Library the caller has Library Access to
@@ -1050,13 +1056,14 @@ components:
 
     Import:
       type: object
-      description: A Playlist Import (ADR 0008)
-      required: [id, url, libraryId, libraryName, listenerName, title, status, total, done, failed, progress, createdAt, finishedAt]
+      description: A YouTube Import of a video or a playlist (ADR 0008, ADR 0012)
+      required: [id, kind, url, libraryId, libraryName, listenerName, title, status, total, done, failed, progress, createdAt, finishedAt]
       properties:
+        kind: { type: string, enum: [video, playlist] }
         id: { type: string }
         url:
           type: string
-          description: The playlist, as https://www.youtube.com/playlist?list=…
+          description: The video, as https://www.youtube.com/watch?v=…, or the playlist, as https://www.youtube.com/playlist?list=…
         libraryId: { type: string }
         libraryName: { type: string }
         listenerName:

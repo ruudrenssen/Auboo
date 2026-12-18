@@ -14,6 +14,7 @@ import (
 // importJSON is a Playlist Import as the API shows it.
 type importJSON struct {
 	ID           string     `json:"id"`
+	Kind         string     `json:"kind"`
 	URL          string     `json:"url"`
 	LibraryID    string     `json:"libraryId"`
 	LibraryName  string     `json:"libraryName"`
@@ -31,7 +32,7 @@ type importJSON struct {
 }
 
 func (s *Server) toImportJSON(r *http.Request, i store.Import) importJSON {
-	out := importJSON{ID: i.ID, URL: i.URL, LibraryID: i.LibraryID, ListenerName: i.ListenerName, Title: i.Title,
+	out := importJSON{ID: i.ID, Kind: i.Kind, URL: i.URL, LibraryID: i.LibraryID, ListenerName: i.ListenerName, Title: i.Title,
 		Status: i.Status, Total: i.Total, Done: i.Done, Failed: i.Failed, Error: i.Error,
 		CreatedAt: i.CreatedAt, FinishedAt: i.FinishedAt}
 	out.LibraryName, _ = s.Store.LibraryName(r.Context(), i.LibraryID)
@@ -59,7 +60,8 @@ func (s *Server) importsOpen(w http.ResponseWriter, r *http.Request) (store.List
 	return c.Listener, true
 }
 
-// startImport begins a Playlist Import into a Library the caller can see (ADR 0008).
+// startImport begins a YouTube Import of a video or a playlist into a Library
+// the caller can see (ADR 0008, ADR 0012). A link that names both needs kind.
 func (s *Server) startImport(w http.ResponseWriter, r *http.Request) {
 	l, ok := s.importsOpen(w, r)
 	if !ok {
@@ -68,13 +70,21 @@ func (s *Server) startImport(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		URL       string `json:"url"`
 		LibraryID string `json:"libraryId"`
+		Kind      string `json:"kind"`
 	}
 	if !readJSON(w, r, &body) {
 		return
 	}
-	_, u, err := importer.Resolve(body.URL, importer.KindPlaylist)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid", "Paste the link of a YouTube playlist: it has list= in it")
+	kind, u, err := importer.Resolve(body.URL, body.Kind)
+	switch {
+	case errors.Is(err, importer.ErrChooseKind):
+		writeError(w, http.StatusBadRequest, "choose_kind", "This video is part of a playlist: choose the video or the whole playlist")
+		return
+	case errors.Is(err, importer.ErrWrongKind):
+		writeError(w, http.StatusBadRequest, "invalid", "That link has no such video or playlist")
+		return
+	case err != nil:
+		writeError(w, http.StatusBadRequest, "invalid", "Paste the link of a YouTube video or playlist")
 		return
 	}
 	var lib *library.Library
@@ -102,13 +112,13 @@ func (s *Server) startImport(w http.ResponseWriter, r *http.Request) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	imp, err := s.Importer.Start(ctx, l.ID, *lib, importer.KindPlaylist, u)
+	imp, err := s.Importer.Start(ctx, l.ID, *lib, kind, u)
 	if err != nil {
 		s.internalError(w, err)
 		return
 	}
 	imp.ListenerName = l.Name
-	s.logger().Info("playlist import requested", "listener", l.Name, "library", lib.Name, "url", u)
+	s.logger().Info("youtube import requested", "kind", kind, "listener", l.Name, "library", lib.Name, "url", u)
 	writeJSON(w, http.StatusAccepted, s.toImportJSON(r, imp))
 }
 
