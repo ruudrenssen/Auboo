@@ -257,6 +257,9 @@ export const listImports = (f?: typeof fetch) =>
   getJSON<{ imports: PlaylistImport[] }>("/imports", f).then((r) => r.imports);
 export const startImport = (url: string, libraryId: string, kind: ImportKind) =>
   send<PlaylistImport>("POST", "/imports", { url, libraryId, kind });
+/** Take a finished Import off the caller's list; the Audiobook stays. */
+export const dismissImport = (id: string) =>
+  send("POST", `/imports/${encodeURIComponent(id)}/dismiss`);
 
 /** Whether an Import is still running. */
 export const importActive = (i: PlaylistImport) =>

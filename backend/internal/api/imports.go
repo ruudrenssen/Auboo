@@ -122,7 +122,12 @@ func (s *Server) startImport(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, s.toImportJSON(r, imp))
 }
 
-// listImports lists the caller's latest Imports, or everyone's for an Admin.
+// importsShown is how many Imports the list shows, besides any still running.
+const importsShown = 5
+
+// listImports lists the caller's latest Imports, or everyone's for an Admin:
+// the importsShown newest the caller hasn't dismissed, and every Import that
+// is still running.
 func (s *Server) listImports(w http.ResponseWriter, r *http.Request) {
 	l, ok := s.importsOpen(w, r)
 	if !ok {
@@ -132,16 +137,45 @@ func (s *Server) listImports(w http.ResponseWriter, r *http.Request) {
 	if l.Admin {
 		who = ""
 	}
-	imps, err := s.Store.Imports(r.Context(), who, 50)
+	imps, err := s.Store.Imports(r.Context(), l.ID, who, 50)
 	if err != nil {
 		s.internalError(w, err)
 		return
 	}
-	out := make([]importJSON, 0, len(imps))
+	out := make([]importJSON, 0, importsShown)
 	for _, i := range imps {
-		out = append(out, s.toImportJSON(r, i))
+		if len(out) < importsShown || i.Active() {
+			out = append(out, s.toImportJSON(r, i))
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"imports": out})
+}
+
+// dismissImport takes a finished Import off the caller's list. A running
+// Import stays, so its progress can't get lost.
+func (s *Server) dismissImport(w http.ResponseWriter, r *http.Request) {
+	l, ok := s.importsOpen(w, r)
+	if !ok {
+		return
+	}
+	i, err := s.Store.Import(r.Context(), r.PathValue("importId"))
+	if errors.Is(err, store.ErrNotFound) || (err == nil && !l.Admin && i.ListenerID != l.ID) {
+		writeError(w, http.StatusNotFound, "not_found", "No such Import")
+		return
+	}
+	if err != nil {
+		s.internalError(w, err)
+		return
+	}
+	if i.Active() {
+		writeError(w, http.StatusConflict, "running", "This Import is still running")
+		return
+	}
+	if err := s.Store.DismissImport(r.Context(), l.ID, i.ID); err != nil {
+		s.internalError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // getImport returns one Import the caller started, or any for an Admin.

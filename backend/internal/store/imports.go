@@ -26,6 +26,11 @@ CREATE TABLE IF NOT EXISTS imports (
 	finished_at TEXT
 );
 CREATE INDEX IF NOT EXISTS imports_listener ON imports(listener_id, created_at);
+CREATE TABLE IF NOT EXISTS import_dismissals (
+	listener_id TEXT NOT NULL REFERENCES listeners(id) ON DELETE CASCADE,
+	import_id TEXT NOT NULL REFERENCES imports(id) ON DELETE CASCADE,
+	PRIMARY KEY (listener_id, import_id)
+);
 `
 
 // Import kinds: one video, or a whole playlist.
@@ -148,12 +153,22 @@ func (s *Store) queryImports(ctx context.Context, where string, args ...any) ([]
 }
 
 // Imports lists the latest Imports, newest first: one Listener's, or
-// everyone's when listenerID is empty.
-func (s *Store) Imports(ctx context.Context, listenerID string, limit int) ([]Import, error) {
+// everyone's when listenerID is empty. Imports that viewer has dismissed are
+// left out.
+func (s *Store) Imports(ctx context.Context, viewer, listenerID string, limit int) ([]Import, error) {
+	const notDismissed = `NOT EXISTS (SELECT 1 FROM import_dismissals d WHERE d.import_id = i.id AND d.listener_id = ?)`
 	if listenerID == "" {
-		return s.queryImports(ctx, `ORDER BY i.created_at DESC, i.rowid DESC LIMIT ?`, limit)
+		return s.queryImports(ctx, `WHERE `+notDismissed+` ORDER BY i.created_at DESC, i.rowid DESC LIMIT ?`, viewer, limit)
 	}
-	return s.queryImports(ctx, `WHERE i.listener_id=? ORDER BY i.created_at DESC, i.rowid DESC LIMIT ?`, listenerID, limit)
+	return s.queryImports(ctx, `WHERE i.listener_id=? AND `+notDismissed+` ORDER BY i.created_at DESC, i.rowid DESC LIMIT ?`,
+		listenerID, viewer, limit)
+}
+
+// DismissImport hides an Import from viewer's list of Imports. Others who can
+// see it still do.
+func (s *Store) DismissImport(ctx context.Context, viewer, importID string) error {
+	_, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO import_dismissals(listener_id, import_id) VALUES(?, ?)`, viewer, importID)
+	return err
 }
 
 // ActiveImports lists the Imports that are still starting or downloading, oldest first.

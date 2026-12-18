@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { invalidate } from '$app/navigation';
 	import {
+		dismissImport,
 		importActive,
 		startImport,
 		youtubeLink,
@@ -75,6 +76,22 @@
 		} finally {
 			busy = false;
 		}
+	}
+
+	/** Imports clicked away, hidden at once while the list reloads. */
+	let gone = $state<string[]>([]);
+	const shown = $derived(data.imports.filter((i) => !gone.includes(i.id)));
+
+	async function dismiss(i: PlaylistImport) {
+		gone = [...gone, i.id];
+		try {
+			await dismissImport(i.id);
+		} catch (err) {
+			gone = gone.filter((id) => id !== i.id);
+			formError = (err as Error).message;
+			return;
+		}
+		await invalidate('app:imports');
 	}
 
 	function statusText(i: PlaylistImport) {
@@ -174,11 +191,11 @@
 		</p>
 	</section>
 {/if}
-{#if data.imports.length === 0}
-	<p class="muted">Nothing imported yet.</p>
+{#if shown.length === 0}
+	<p class="muted">{data.imports.length === 0 && gone.length === 0 ? 'Nothing imported yet.' : 'No recent imports.'}</p>
 {:else}
 	<ul class="imports" aria-live="polite">
-		{#each data.imports as i (i.id)}
+		{#each shown as i (i.id)}
 			<li class="card">
 				<div class="row">
 					<div class="what">
@@ -191,6 +208,14 @@
 					</div>
 					{#if i.status === 'done' && i.audiobookId}
 						<a class="button primary" href="/book/{i.audiobookId}">Listen</a>
+					{/if}
+					{#if !importActive(i)}
+						<button
+							class="dismiss"
+							onclick={() => dismiss(i)}
+							aria-label="Remove from this list"
+							title="Remove from this list">✕</button
+						>
 					{/if}
 				</div>
 				<p class="status {i.status}">{statusText(i)}</p>
@@ -259,8 +284,25 @@
 		gap: 1rem;
 	}
 	.what {
+		flex: 1;
 		min-width: 0;
 		overflow-wrap: anywhere;
+	}
+	.dismiss {
+		flex: none;
+		width: 2.25rem;
+		height: 2.25rem;
+		border: none;
+		border-radius: 50%;
+		background: none;
+		color: var(--muted);
+		font: inherit;
+		font-size: 1rem;
+		cursor: pointer;
+	}
+	.dismiss:hover,
+	.dismiss:focus-visible {
+		background: var(--line);
 	}
 	.status {
 		margin: 0.5rem 0 0.25rem;
