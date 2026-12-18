@@ -37,10 +37,14 @@ video too, and keep the chapters YouTube shows for it.
   which kind each Import is (video or playlist).
 - metube needs a file-name template for single videos (`OUTPUT_TEMPLATE`),
   since `OUTPUT_TEMPLATE_PLAYLIST` uses the playlist position.
-- Chapters come from yt-dlp's embed-chapters step (`FFmpegMetadata` with
-  `add_chapters`), switched on through metube's `YTDL_OPTIONS` in Compose.
-  It must be checked against a real metube download that this works together
-  with metube's own audio extraction to m4a.
+- Chapters: metube's audio downloads already run yt-dlp's `FFmpegMetadata`
+  step when `audio_tags` is on (its default, `with_cover`; metube
+  `app/dl_formats.py`), and that step embeds chapters by default. So Auboo
+  sends `audio_tags: "with_cover"` explicitly rather than relying on the
+  default, and no `YTDL_OPTIONS` are needed. Still to check against a real
+  download that the m4a carries the chapter marks.
+- metube's `/browse` refuses single videos ("video only"), so a video's title
+  for the folder name has to come from elsewhere (see Left to the builder).
 - The scanner already lets a file's own chapter marks win
   (`backend/internal/library/build.go`); no scanner change expected.
 
@@ -56,7 +60,7 @@ video too, and keep the chapters YouTube shows for it.
 
 - API shape for the kind (e.g. a `kind` field on `POST /imports`), the stored
   column and its migration, normalized video URL form.
-- How the title of a single video is read (metube browse or the first history
-  item), the folder-name fallback ("YouTube video …").
+- How the title of a single video is read. Planner's call: YouTube's public
+  oEmbed endpoint (no key), falling back to "YouTube video <id>".
 - Wording of statuses for a video ("Reading the video…").
 - Updating CONTEXT.md (Playlist Import → covers videos), README and ROADMAP.
