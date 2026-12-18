@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -178,5 +179,18 @@ func TestAddAsksForTags(t *testing.T) {
 	}
 	if body["audio_tags"] != "with_cover" {
 		t.Fatalf("add body = %v; want audio_tags with_cover", body)
+	}
+}
+
+// metube keeps one queue entry per URL: adding a video that is still
+// downloading queues nothing, so the Import must fail with a clear reason.
+func TestAddAlreadyQueuedIsRefused(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"status":"ok","msg":"Already in queue: Dune, Part 1"}`))
+	}))
+	defer srv.Close()
+	err := (&Client{Base: srv.URL}).Add(context.Background(), watchURL, "Books/x")
+	if !IsRefused(err) || !strings.Contains(err.Error(), "already being downloaded") {
+		t.Fatalf("Add = %v; want a refusal that says it is already being downloaded", err)
 	}
 }

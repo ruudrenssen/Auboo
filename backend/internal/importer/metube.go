@@ -149,6 +149,12 @@ func (c *Client) Add(ctx context.Context, url, folder string) error {
 	if err != nil {
 		return err
 	}
+	// metube keeps one queue entry per URL, so the same video or playlist
+	// that is still downloading is not queued again; this Import would then
+	// wait for items that never come.
+	if r.Status != "error" && strings.HasPrefix(r.Msg, "Already in queue") {
+		return &RefusedError{Msg: "This is already being downloaded by another import. Try again when that one is done."}
+	}
 	return r.err()
 }
 
