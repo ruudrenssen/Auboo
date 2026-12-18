@@ -1,7 +1,9 @@
 package importer
 
 import (
+	"context"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -81,5 +83,23 @@ func TestFolderName(t *testing.T) {
 	}
 	if got := FolderName("", "YouTube video dQw4w9WgXcQ"); got != "YouTube video dQw4w9WgXcQ" {
 		t.Errorf("FolderName with video fallback = %q", got)
+	}
+}
+
+func TestFailureMessage(t *testing.T) {
+	down := (&Client{Base: "http://127.0.0.1:1"}).do(context.Background(), "GET", "/history", nil, &struct{}{})
+	cases := []struct {
+		err  error
+		want string
+	}{
+		{&RefusedError{Msg: "This playlist is private"}, "This playlist is private"},
+		{down, "metube could not be reached. Is it running? ("},
+		{&MetubeError{Err: errors.New("POST /add: 500 Internal Server Error boom")}, "metube answered with an error: POST /add: 500"},
+		{errors.New("disk full"), "The import could not start: disk full"},
+	}
+	for _, c := range cases {
+		if got := FailureMessage(c.err); !strings.HasPrefix(got, c.want) {
+			t.Errorf("FailureMessage(%v) = %q, want prefix %q", c.err, got, c.want)
+		}
 	}
 }

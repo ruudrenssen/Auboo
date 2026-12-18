@@ -56,5 +56,6 @@ The YAML sets `pull_policy: always`, so **Stop** and then **Start** the app unde
 - **The app won't start and the event log mentions `denied` or `unauthorized`:** step 1 is missing, or the token lacks `read:packages`.
 - **Setup fails or the app restarts over and over:** the `/data` dataset isn't writable by the apps user.
 - **A Library shows no Audiobooks:** the apps user can't read the books dataset, or the files sit directly in it instead of inside a Library folder.
+- **Import says "metube could not be reached" and metube's log shows `mkdir: cannot create directory '/library/.metube': Permission denied`:** the apps user can't write to the books dataset, so metube stops at start. Give **apps** Modify on it (step 2, recursively), or for a dataset with plain Unix permissions set its group to **apps** with write access. Then Stop and Start the app. Or change both `user:` lines to the uid:gid that already owns the books (`ls -ln /mnt/<pool>/<dataset>` in System → Shell).
 - **YouTube imports end with permission errors:** the books dataset isn't writable by the apps user. Apply the ACL from step 2 recursively.
 - **Moving from a Docker Compose install that ran as user 1000:** give the apps user Modify on the books and data folders (step 2), or change both `user:` lines in the YAML to `"1000:1000"`.
