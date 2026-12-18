@@ -110,10 +110,10 @@ _Avoid_: Logout, revoke (in user-facing text)
 
 ## Acquisition (after milestone 1)
 
-**Playlist Import**:
-Turning a YouTube playlist, given by its URL, into an Audiobook in a Library Folder the Listener picks. Each video becomes one Track, in playlist order (ADR 0008). metube does the downloading (ADR 0009).
-_Avoid_: YouTube download, rip, conversion
+**YouTube Import**:
+Turning a YouTube video or playlist, given by its link, into a new Audiobook in a Library Folder the Listener picks. A video becomes an Audiobook with one Track; a playlist becomes one Track per video, in playlist order (ADR 0008). A link to a video inside a playlist asks which of the two to take. YouTube chapters become Chapters (ADR 0012). metube does the downloading (ADR 0009).
+_Avoid_: Playlist Import (the older name, from before single videos), YouTube download, rip, conversion
 
 **Importer**:
-A Listener the Admin allowed to do Playlist Imports; Admins always are (ADR 0010). An Importer can only import into Libraries they have Library Access to.
+A Listener the Admin allowed to do YouTube Imports; Admins always are (ADR 0010). An Importer can only import into Libraries they have Library Access to.
 _Avoid_: Uploader, contributor, downloader

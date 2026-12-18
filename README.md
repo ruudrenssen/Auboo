@@ -73,10 +73,10 @@ Forgot the Admin password? Reset it from the host, which prints a new one and si
 docker compose exec service auboo reset-password <name>
 ```
 
-### 7. Playlist Import (YouTube playlists)
-Compose also starts [metube](https://github.com/alexta69/metube), which downloads YouTube playlists for **Playlist Import** (ADR 0009). Open **Import** in the Web Player, paste a playlist link and pick a Library; the page shows each import's progress and a **Listen** button when it's done. Each playlist becomes one Audiobook in a Library you pick, with one Track per video in playlist order (ADR 0008). Admins can always import; other Listeners need the **May import playlists** tick on the Listeners page (ADR 0010). metube has no port of its own: only the service talks to it.
+### 7. YouTube Import (videos and playlists)
+Compose also starts [metube](https://github.com/alexta69/metube), which downloads YouTube videos and playlists for **YouTube Import** (ADR 0009). Open **Import** in the Web Player, paste a video or playlist link and pick a Library; the page shows each import's progress and a **Listen** button when it's done. A video becomes an Audiobook with one Track; a playlist becomes one Audiobook with one Track per video in playlist order (ADR 0008). For a link to a video inside a playlist, the page asks whether you want only that video or the whole playlist. YouTube chapters end up as Chapters (ADR 0012). The service looks up a single video's title at youtube.com to name its folder; without it the folder is called "YouTube video <id>". Admins can always import; other Listeners need the **May import from YouTube** tick on the Listeners page (ADR 0010). metube has no port of its own: only the service talks to it.
 
-metube writes into your audiobook folder as user 1000, so that folder must be writable by that user (`chown -R 1000:1000 /path/to/audiobooks`, or the NAS equivalent). It keeps its queue in a hidden `.metube` folder there. The service itself only creates the empty folder of a Library an Admin adds; it never changes or deletes files. To turn Playlist Import off, remove the `metube` service and set `AUBOO_METUBE_URL=` (empty) in `.env`. To use a metube you already run instead, set `AUBOO_METUBE_URL` to it and copy the metube settings from `docker-compose.yml`, because the file names and folders depend on them.
+metube writes into your audiobook folder as user 1000, so that folder must be writable by that user (`chown -R 1000:1000 /path/to/audiobooks`, or the NAS equivalent). It keeps its queue in a hidden `.metube` folder there. The service itself only creates the empty folder of a Library an Admin adds; it never changes or deletes files. To turn YouTube Import off, remove the `metube` service and set `AUBOO_METUBE_URL=` (empty) in `.env`. To use a metube you already run instead, set `AUBOO_METUBE_URL` to it and copy the metube settings from `docker-compose.yml`, because the file names and folders depend on them.
 
 ### 8. Check the scan
 ```sh
@@ -91,8 +91,8 @@ New files are picked up every 30 minutes (`AUBOO_SCAN_INTERVAL`), or at once wit
 - **Port 8080 in use:** change `AUBOO_PORT` in `.env`.
 - **Windows paths:** use forward slashes, such as `C:/Users/you/Audiobooks`.
 - **Synology:** use the real share path, such as `/volume1/audiobooks`; `@eaDir` folders are skipped.
-- **Playlist Import fails with "metube could not be reached":** check `docker compose logs metube`. If imports end with permission errors, the audiobook folder isn't writable by user 1000.
-- **"Permission denied: '/tmp/metube/…'" after the first version of Playlist Import:** metube used to create its folders as root. Update, then run `sudo chown -R 1000:1000 /path/to/audiobooks/.metube` once (or delete that folder) and `docker compose up -d`.
+- **YouTube Import fails with "metube could not be reached":** check `docker compose logs metube`. If imports end with permission errors, the audiobook folder isn't writable by user 1000.
+- **"Permission denied: '/tmp/metube/…'" after the first version of YouTube Import (then called Playlist Import):** metube used to create its folders as root. Update, then run `sudo chown -R 1000:1000 /path/to/audiobooks/.metube` once (or delete that folder) and `docker compose up -d`.
 - **After pulling new code:** run `docker compose up -d --build` again.
 
 ### Without Docker (for development)
