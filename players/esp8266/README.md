@@ -1,0 +1,75 @@
+# Auboo Device: DSTIKE Deauther Monster V5
+
+Firmware that turns a DSTIKE Deauther Monster V5 (ESP8266, 1.3" OLED, 3-way switch) into an Auboo Device. It pairs with a code on its screen, browses your Libraries, plays Audiobooks to a line-out jack, and keeps your place on your account so any Player can continue.
+
+Design: [`docs/superpowers/specs/2026-12-19-esp8266-device-design.md`](../../docs/superpowers/specs/2026-12-19-esp8266-device-design.md).
+
+## Install the tools (macOS)
+
+```sh
+brew install platformio
+pip3 install esptool   # for the backup and restore below
+```
+
+Plug the Monster in with a data USB cable. It shows up as `/dev/cu.usbserial-*` or `/dev/cu.wchusbserial-*`. If nothing appears, install the driver for the board's USB-serial chip (CH340: the WCH driver for macOS) and plug it in again.
+
+## Back up the Deauther firmware first
+
+```sh
+esptool.py flash_id                                  # note "Detected flash size", e.g. 4MB
+esptool.py read_flash 0 0x400000 deauther-backup.bin # 0x400000 = 4 MB; use 0x100000 for 1 MB
+```
+
+Keep `deauther-backup.bin` somewhere safe. To go back to the Deauther firmware at any time:
+
+```sh
+esptool.py write_flash 0 deauther-backup.bin
+```
+
+## Secrets
+
+```sh
+cp include/secrets.example.h include/secrets.h
+```
+
+Fill in your Wi-Fi name and password and the address of your Auboo Web Player (for example `http://192.168.1.20:8080`). `secrets.h` is git-ignored and is built into the firmware.
+
+## Build and flash
+
+```sh
+pio run -e monster -t upload        # cheap line-out on the RX pin
+pio run -e monster-dac -t upload    # later, with an I2S DAC board
+```
+
+Host tests for the logic need only a C++ compiler: `make test`.
+
+## Line-out wiring (cheap route)
+
+The ESP8266 has no audio output. The firmware sends 1-bit audio out of the RX pin (GPIO3), and a small filter turns it into a line-level signal:
+
+```
+RX (GPIO3) ──[ 1 kΩ ]──┬──[ 10 µF + ]──┬── jack tip (left)
+                       │               └── jack ring (right)
+                     [10 nF]
+                       │
+GND ───────────────────┴───────────────── jack sleeve
+```
+
+The 10 µF capacitor's + side faces the ESP8266. Expect a little hiss: it's fine for speech. Don't play with USB plugged in: the USB-serial chip shares the RX pin and will add noise.
+
+## Later: I2S DAC board (e.g. PCM5102A)
+
+| DAC pin | Monster pin |
+|---|---|
+| BCK | GPIO15 |
+| LRCK (LCK) | GPIO2 |
+| DIN | GPIO3 (RX) |
+| VIN / GND | 3V3 / GND |
+| SCK | GND |
+
+GPIO15 also drives the RGB LED, so the `monster-dac` build leaves the LED off (it may flicker).
+
+## Controls
+
+- Lists: up/down move, press opens, hold press goes back.
+- Playing: press = play/pause, up = skip back, down = skip forward, hold press = Home (the book keeps playing). Holding up or down, or tapping quickly, walks the steps 6 × 10 s, 4 × 1 min, 4 × 15 min, then 1 h each. After 1 s without input, playback continues at the new spot.
