@@ -61,6 +61,8 @@ Listen for 10 minutes. It passes when there are no dropouts, `net events` stays 
 |---|---|---|---|
 | | 64 | not run yet | |
 
+The full firmware uses about 33 KB of RAM for itself (CI build, 2026-12-19), leaving roughly 48 KB for Wi-Fi, buffers and the decoder.
+
 ## Line-out wiring (cheap route)
 
 The ESP8266 has no audio output. The firmware sends 1-bit audio out of the RX pin (GPIO3), and a small filter turns it into a line-level signal:
