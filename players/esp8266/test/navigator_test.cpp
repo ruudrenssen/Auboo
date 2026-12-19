@@ -1,0 +1,108 @@
+#include <doctest.h>
+#include "navigator.h"
+
+using K = Action::Kind;
+
+static std::optional<ContinueItem> hobbit() { return ContinueItem{{"h", "The Hobbit"}, {{0, 5}, 1}}; }
+
+static void down(Navigator& n, int times) {
+  for (int i = 0; i < times; i++) n.handle(Key::Down);
+}
+
+TEST_CASE("home lists Resume only when there is something to resume") {
+  Navigator n;
+  n.showHome();
+  CHECK(n.homeItems() == std::vector<std::string>{"Libraries", "Pairing / Wi-Fi info"});
+  n.setContinue(hobbit());
+  CHECK(n.homeItems() == std::vector<std::string>{"Resume", "Libraries", "Pairing / Wi-Fi info"});
+}
+
+TEST_CASE("Now playing goes back without restarting the stream") {
+  Navigator n;
+  n.showHome();
+  n.setContinue(hobbit());
+  n.setNowPlaying(BookItem{"h", "The Hobbit"});
+  CHECK(n.homeItems().front() == "Now playing");
+  CHECK(n.handle(Key::Press).kind == K::None);
+  CHECK(n.screen() == Screen::Playing);
+}
+
+TEST_CASE("Resume, Libraries, a library and a book") {
+  Navigator n;
+  n.showHome();
+  n.setContinue(hobbit());
+  CHECK(n.handle(Key::Press).kind == K::Resume);
+  CHECK(n.screen() == Screen::Playing);
+  n.handle(Key::Hold);
+  CHECK(n.screen() == Screen::Home);
+  down(n, 1);
+  CHECK(n.handle(Key::Press).kind == K::LoadLibraries);
+  CHECK(n.screen() == Screen::Libraries);
+  n.setLibraries({{"a", "Fiction"}, {"b", "Kids"}});
+  down(n, 1);
+  Action a = n.handle(Key::Press);
+  CHECK(a.kind == K::LoadBooks);
+  CHECK(a.id == "b");
+  CHECK(n.screen() == Screen::Books);
+  n.setBooks({{"x", "Dune"}}, false, false);
+  a = n.handle(Key::Press);
+  CHECK(a.kind == K::Play);
+  CHECK(a.id == "x");
+  CHECK(n.screen() == Screen::Playing);
+}
+
+TEST_CASE("playing controls") {
+  Navigator n;
+  n.setNowPlaying(BookItem{"x", "Dune"});
+  n.showPlaying();
+  CHECK(n.handle(Key::Press).kind == K::TogglePause);
+  Action a = n.handle(Key::Down);
+  CHECK(a.kind == K::Skip);
+  CHECK(a.dir == 1);
+  CHECK(n.handle(Key::Up).dir == -1);
+  n.handle(Key::Hold);
+  CHECK(n.screen() == Screen::Home);
+}
+
+TEST_CASE("hold goes back one level in lists") {
+  Navigator n;
+  n.showHome();
+  n.handle(Key::Press);  // Libraries
+  n.setLibraries({{"a", "Fiction"}});
+  n.handle(Key::Press);
+  CHECK(n.screen() == Screen::Books);
+  n.handle(Key::Hold);
+  CHECK(n.screen() == Screen::Libraries);
+  n.handle(Key::Hold);
+  CHECK(n.screen() == Screen::Home);
+}
+
+TEST_CASE("more books load at the end of the list") {
+  Navigator n;
+  n.showHome();
+  n.handle(Key::Press);
+  n.setLibraries({{"a", "Fiction"}});
+  n.handle(Key::Press);
+  n.setBooks({{"1", "One"}, {"2", "Two"}}, true, false);
+  CHECK(n.handle(Key::Down).kind == K::None);
+  CHECK(n.handle(Key::Down).kind == K::LoadMoreBooks);
+  n.setBooks({{"3", "Three"}}, false, true);
+  CHECK(n.selected() == 1);
+  n.handle(Key::Down);
+  CHECK(n.selected() == 2);
+  CHECK(n.handle(Key::Down).kind == K::None);
+}
+
+TEST_CASE("pairing and unpairing") {
+  Navigator n;
+  n.showHome();
+  n.showPairing();
+  CHECK(n.screen() == Screen::Pairing);
+  CHECK(n.handle(Key::Press).kind == K::None);
+  n.showHome();
+  down(n, 1);
+  n.handle(Key::Press);
+  CHECK(n.screen() == Screen::Info);
+  CHECK(n.listItems() == std::vector<std::string>{"Unpair this Device"});
+  CHECK(n.handle(Key::Press).kind == K::Unpair);
+}
