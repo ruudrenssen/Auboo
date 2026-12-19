@@ -15,3 +15,6 @@
 #define PIN_A 14
 #define PIN_NEOPIXEL 15
 #define PIN_LED 16
+
+// Screen orientation: U8G2_R0 (as the Monster is held) or U8G2_R2 (turned 180 degrees).
+#define SCREEN_ROTATION U8G2_R0
