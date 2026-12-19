@@ -16,8 +16,9 @@ class AuthHttpSource : public AudioFileSource {
   bool isOpen() override { return open_; }
   uint32_t getSize() override { return size_; }
   uint32_t getPos() override { return pos_; }
-  // True when the stream could not be opened.
+  // True when the stream could not be opened; status() says why (HTTP status, or < 0).
   bool broken() const { return broken_; }
+  int status() const { return status_; }
 
  private:
   WiFiClient client_;
@@ -25,4 +26,5 @@ class AuthHttpSource : public AudioFileSource {
   String token_;
   bool open_ = false, broken_ = false;
   uint32_t size_ = 0, pos_ = 0;
+  int status_ = 0;
 };

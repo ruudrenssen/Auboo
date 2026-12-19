@@ -31,6 +31,7 @@ struct FakeService : Service {
   Call progress(const std::string&, std::optional<Progress>&) override { return Call::Failed; }
   Call saveProgress(const std::string&, const Progress&) override { return Call::Failed; }
   Call continueFirst(std::optional<ContinueItem>&) override { return Call::Failed; }
+  Call signOut() override { return Call::Ok; }
 };
 
 struct FakeTokens : TokenStore {

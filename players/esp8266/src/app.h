@@ -43,7 +43,9 @@ class App {
   Display display_;
 
   Book book_;
-  bool open_ = false, paused_ = false, loading_ = false;
+  bool open_ = false, paused_ = false, loading_ = false, unpairing_ = false;
+  std::string problem_;  // shown instead of the chapter line when a book can't play
+  uint32_t retryDelay_ = 3000;
   Place place_;        // where the listener is in the open book
   float skipFrom_ = 0;  // book seconds when the current skip began
   uint32_t retryAt_ = 0, lastMoved_ = 0, lastDraw_ = 0;

@@ -20,6 +20,8 @@ struct Service {
   virtual Call progress(const std::string& id, std::optional<Progress>& out) = 0;
   virtual Call saveProgress(const std::string& id, const Progress& p) = 0;
   virtual Call continueFirst(std::optional<ContinueItem>& out) = 0;
+  // Forgets this Device on the service (DELETE /session): it leaves the Listener's Players.
+  virtual Call signOut() = 0;
   virtual ~Service() = default;
 };
 

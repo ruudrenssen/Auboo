@@ -8,8 +8,11 @@
 #include "api_types.h"
 #include "text.h"
 
+// Books with more Chapters than this show no chapter line (they would not fit in memory).
+constexpr size_t kMaxChapters = 100;
+
 namespace apiparse {
-constexpr size_t titleChars = 48;
+constexpr size_t titleChars = 48, chapterChars = 32;
 
 inline std::string str(JsonVariantConst v) { return v.is<const char*>() ? v.as<const char*>() : ""; }
 inline std::string title(JsonVariantConst v) { return clip(toLatin1(str(v)), titleChars); }
@@ -80,8 +83,13 @@ bool parseAudiobook(In& in, Book& out) {
   out.id = apiparse::str(doc["id"]);
   out.title = apiparse::title(doc["title"]);
   for (JsonObjectConst t : doc["tracks"].as<JsonArrayConst>()) out.trackSeconds.push_back(t["durationSeconds"] | 0.0f);
-  for (JsonObjectConst ch : doc["chapters"].as<JsonArrayConst>())
-    out.chapters.push_back({apiparse::title(ch["title"]), ch["trackIndex"] | 0, ch["startSeconds"] | 0.0f, ch["durationSeconds"] | 0.0f});
+  JsonArrayConst chapters = doc["chapters"];
+  if (chapters.size() <= kMaxChapters) {
+    out.chapters.reserve(chapters.size());
+    for (JsonObjectConst ch : chapters)
+      out.chapters.push_back({clip(toLatin1(apiparse::str(ch["title"])), apiparse::chapterChars), ch["trackIndex"] | 0,
+                              ch["startSeconds"] | 0.0f, ch["durationSeconds"] | 0.0f});
+  }
   return true;
 }
 

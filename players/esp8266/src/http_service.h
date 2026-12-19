@@ -18,6 +18,9 @@ class HttpService : public Service {
   Call progress(const std::string& id, std::optional<Progress>& out) override;
   Call saveProgress(const std::string& id, const Progress& p) override;
   Call continueFirst(std::optional<ContinueItem>& out) override;
+  Call signOut() override;
+  // Shorter timeout for saves made while audio plays (the stream buffer holds ~1 s).
+  void setQuick(bool quick) { timeoutMs_ = quick ? 1500 : 8000; }
 
   // The stream URL for a Track, for the audio player.
   String streamUrl(const std::string& id, int track, float startSeconds) const;
@@ -31,4 +34,5 @@ class HttpService : public Service {
 
   WiFiClient client_;
   String base_, token_;
+  uint16_t timeoutMs_ = 8000;
 };

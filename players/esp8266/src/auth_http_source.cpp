@@ -7,9 +7,14 @@ bool AuthHttpSource::open(const char* url) {
   pos_ = size_ = 0;
   http_.useHTTP10(true);
   http_.setTimeout(8000);
-  if (!http_.begin(client_, url)) return false;
+  if (!http_.begin(client_, url)) {
+    status_ = -1;
+    broken_ = true;
+    return false;
+  }
   if (token_.length()) http_.addHeader("Authorization", "Bearer " + token_);
   int status = http_.GET();
+  status_ = status;
   LOG("stream -> %d\n", status);
   if (status != 200) {
     http_.end();

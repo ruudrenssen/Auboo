@@ -106,3 +106,34 @@ TEST_CASE("pairing and unpairing") {
   CHECK(n.listItems() == std::vector<std::string>{"Unpair this Device"});
   CHECK(n.handle(Key::Press).kind == K::Unpair);
 }
+
+static std::vector<BookItem> page(int from, int n) {
+  std::vector<BookItem> v;
+  for (int i = from; i < from + n; i++) v.push_back({std::to_string(i), "Book " + std::to_string(i)});
+  return v;
+}
+
+TEST_CASE("only two pages of books are kept; going above them starts over") {
+  Navigator n;
+  n.showHome();
+  n.handle(Key::Press);
+  n.setLibraries({{"a", "Fiction"}});
+  n.handle(Key::Press);
+  n.setBooks(page(0, 20), true, false);
+  down(n, 19);
+  CHECK(n.handle(Key::Down).kind == K::LoadMoreBooks);
+  n.setBooks(page(20, 20), true, true);
+  down(n, 20);
+  CHECK(n.handle(Key::Down).kind == K::LoadMoreBooks);
+  n.setBooks(page(40, 20), true, true);
+  CHECK(n.listItems().size() == 40);
+  CHECK(n.listItems().front() == "Book 20");
+  CHECK(n.selected() == 19);  // still on Book 39
+  down(n, 1);
+  CHECK(n.listItems()[n.selected()] == "Book 40");
+  for (int i = 0; i < 20; i++) n.handle(Key::Up);
+  CHECK(n.selected() == 0);
+  Action a = n.handle(Key::Up);
+  CHECK(a.kind == K::LoadBooks);
+  CHECK(a.id == "a");
+}

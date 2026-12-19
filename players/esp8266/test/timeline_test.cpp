@@ -45,3 +45,12 @@ TEST_CASE("no chapter when there are none or before the first") {
   CHECK(chapterAt(b, 5) == -1);
   CHECK(chapterAt(b, 25) == 0);
 }
+
+TEST_CASE("a saved place that doesn't fit the book is brought inside it") {
+  Book b = sample();
+  checkPlace(clampToBook(b, {7, 10}), 2, 50);
+  checkPlace(clampToBook(b, {1, 999}), 1, 200);
+  checkPlace(clampToBook(b, {-1, 5}), 0, 0);
+  checkPlace(clampToBook(b, {0, -3}), 0, 0);
+  checkPlace(clampToBook(b, {1, 30}), 1, 30);
+}

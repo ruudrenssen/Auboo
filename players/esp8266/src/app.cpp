@@ -6,7 +6,7 @@
 #include "secrets_guard.h"
 #include "text.h"
 
-static constexpr uint32_t kDrawMs = 100, kDrawPlayingMs = 1000, kRetryMs = 3000;
+static constexpr uint32_t kDrawMs = 100, kDrawPlayingMs = 1000, kRetryMs = 3000, kRetryMaxMs = 60000;
 
 static std::string deviceName() {
   char hex[5];
@@ -31,11 +31,17 @@ void App::setup() {
 
 bool App::check(Call c) {
   if (c != Call::Unauthorized) return true;
-  closeBook(millis());
+  if (unpairing_) return false;
+  // The token is gone, so nothing can be saved: drop the book without another request.
+  unpairing_ = true;
+  audio_.stop();
+  open_ = paused_ = false;
+  skip_.clear();
   pairing_.onUnauthorized();
   nav_.setNowPlaying(std::nullopt);
   nav_.setContinue(std::nullopt);
   nav_.showPairing();
+  unpairing_ = false;
   return false;
 }
 
@@ -55,7 +61,23 @@ void App::startAt(Place place) {
   bool ok = audio_.play(service_.streamUrl(book_.id, place.track, start), service_.token(), start);
   loading_ = false;
   paused_ = false;
-  if (!ok) retryAt_ = millis() + kRetryMs;
+  if (ok) {
+    problem_.clear();
+    retryDelay_ = kRetryMs;
+    return;
+  }
+  int status = audio_.status();
+  if (status == 401) {
+    check(Call::Unauthorized);
+  } else if (status >= 400 && status < 500) {
+    // The service refuses this Track (removed, or a bad request): retrying won't help.
+    problem_ = "Can't play (" + std::to_string(status) + ")";
+    paused_ = true;
+  } else {
+    problem_ = "Reconnecting...";
+    retryAt_ = millis() + retryDelay_;
+    retryDelay_ = retryDelay_ * 2 > kRetryMaxMs ? kRetryMaxMs : retryDelay_ * 2;
+  }
 }
 
 void App::openBook(const std::string& id, uint32_t nowMs) {
@@ -65,14 +87,21 @@ void App::openBook(const std::string& id, uint32_t nowMs) {
   Book b;
   if (!check(service_.audiobook(id, b))) return;
   std::optional<Progress> p;
-  if (!check(service_.progress(id, p))) return;
-  if (b.trackSeconds.empty()) {
+  Call got = service_.progress(id, p);
+  if (!check(got)) return;
+  if (got != Call::Ok || b.trackSeconds.empty()) {
+    // Without the account's place the Device would start over and later save that.
+    display_.message("Can't open this book", "Check the connection");
+    display_.flush([] {});
+    delay(1500);
     nav_.showHome();
     return;
   }
   book_ = std::move(b);
   open_ = true;
+  problem_.clear();
   Progress at = p ? *p : Progress{};
+  at.place = clampToBook(book_, at.place);
   sync_.open(at, nowMs);
   nav_.setNowPlaying(BookItem{book_.id, book_.title});
   nav_.showPlaying();
@@ -105,6 +134,7 @@ void App::resume(uint32_t nowMs) {
   std::optional<Progress> remote;
   if (!check(service_.progress(book_.id, remote))) return;
   if (remote && sync_.shouldJump(*remote)) {
+    remote->place = clampToBook(book_, remote->place);
     sync_.open(*remote, nowMs);
     place_ = remote->place;
   }
@@ -150,6 +180,8 @@ void App::act(const Action& a, uint32_t nowMs) {
       skip_.step(a.dir, nowMs);
       break;
     case Action::Unpair:
+      closeBook(nowMs);  // save the place first
+      service_.signOut();
       check(Call::Unauthorized);
       break;
     case Action::None:
@@ -160,7 +192,9 @@ void App::act(const Action& a, uint32_t nowMs) {
 void App::save(uint32_t nowMs) {
   if (!open_) return;
   if (auto p = sync_.due(nowMs)) {
+    service_.setQuick(audio_.running());
     Call c = service_.saveProgress(book_.id, *p);
+    service_.setQuick(false);
     sync_.sent(c == Call::Ok, nowMs);
     check(c);
   }
@@ -234,7 +268,8 @@ void App::draw(uint32_t nowMs) {
       float total = totalSeconds(book_);
       if (target < 0) target = 0;
       if (target > total) target = total;
-      display_.playing(book_.title, ch >= 0 ? book_.chapters[ch].title : "", bookSeconds(), total,
+      std::string line = !problem_.empty() ? problem_ : ch >= 0 ? book_.chapters[ch].title : "";
+      display_.playing(book_.title, line, bookSeconds(), total,
                        paused_ || !open_, skip_.active(), target, loading_);
       break;
     }

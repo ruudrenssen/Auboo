@@ -116,3 +116,24 @@ TEST_CASE("malformed replies are refused") {
 TEST_CASE("without a clock the service picks the save time") {
   CHECK(progressBody({{0, 12}, 0}) == R"({"track":0,"position":12})");
 }
+
+TEST_CASE("too many Chapters to keep in memory are left out") {
+  std::string json = R"({"id":"x","title":"Long","tracks":[{"durationSeconds":10000}],"chapters":[)";
+  for (int i = 0; i <= (int)kMaxChapters; i++) {
+    if (i) json += ",";
+    json += R"({"title":"Chapter","trackIndex":0,"startSeconds":)" + std::to_string(i) + R"(,"durationSeconds":1})";
+  }
+  json += "]}";
+  std::istringstream s(json);
+  Book b;
+  REQUIRE(parseAudiobook(s, b));
+  CHECK(b.chapters.empty());
+  CHECK(b.trackSeconds.size() == 1);
+}
+
+TEST_CASE("Chapter titles are kept short") {
+  auto s = in(R"({"id":"x","title":"T","tracks":[{"durationSeconds":1}],"chapters":[{"title":"A very long chapter title that goes on and on","trackIndex":0,"startSeconds":0,"durationSeconds":1}]})");
+  Book b;
+  REQUIRE(parseAudiobook(s, b));
+  CHECK(b.chapters[0].title.size() == 32);
+}

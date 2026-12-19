@@ -19,7 +19,13 @@ void Navigator::setLibraries(std::vector<LibraryItem> libraries) {
 void Navigator::setBooks(std::vector<BookItem> books, bool hasMore, bool append) {
   if (append) {
     books_.insert(books_.end(), books.begin(), books.end());
+    while (books_.size() > kMaxBooks) {
+      books_.erase(books_.begin(), books_.begin() + kDropBooks);
+      if (screen_ == Screen::Books) selected_ = selected_ > (int)kDropBooks ? selected_ - (int)kDropBooks : 0;
+      dropped_ = true;
+    }
   } else {
+    dropped_ = false;
     books_ = std::move(books);
     if (screen_ == Screen::Books) selected_ = 0;
   }
@@ -84,7 +90,14 @@ Action Navigator::handle(Key key) {
 
   int n = rows();
   if (key == Key::Up) {
-    if (selected_ > 0) selected_--;
+    if (selected_ > 0) {
+      selected_--;
+    } else if (screen_ == Screen::Books && dropped_) {
+      // The pages above were let go and can't be fetched backwards: start the list over.
+      a = {Action::LoadBooks, libraries_[librarySelected_].id, 0};
+      books_.clear();
+      hasMore_ = dropped_ = false;
+    }
     return a;
   }
   if (key == Key::Down) {

@@ -23,7 +23,7 @@ template <class Parse>
 Call HttpService::request(const char* method, const String& path, const String& body, int okStatus, Parse parse) {
   HTTPClient http;
   http.useHTTP10(true);  // no chunked replies, so the JSON can be read straight from the socket
-  http.setTimeout(8000);
+  http.setTimeout(timeoutMs_);
   if (!http.begin(client_, base_ + path)) return Call::Failed;
   if (token_.length()) http.addHeader("Authorization", "Bearer " + token_);
   if (body.length()) http.addHeader("Content-Type", "application/json");
@@ -82,6 +82,11 @@ Call HttpService::saveProgress(const std::string& id, const Progress& p) {
 
 Call HttpService::continueFirst(std::optional<ContinueItem>& out) {
   return request("GET", "/me/continue", "", 200, [&](Stream& s) { return parseContinueFirst(s, out); });
+}
+
+Call HttpService::signOut() {
+  Call c = request("DELETE", "/session", "", 204, [](Stream&) { return true; });
+  return c == Call::Unauthorized ? Call::Ok : c;  // already gone is fine
 }
 
 String HttpService::streamUrl(const std::string& id, int track, float startSeconds) const {

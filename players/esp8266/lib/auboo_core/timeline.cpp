@@ -36,3 +36,13 @@ int chapterAt(const Book& book, float bookSeconds) {
   }
   return found;
 }
+
+Place clampToBook(const Book& book, Place place) {
+  if (book.trackSeconds.empty() || place.track < 0) return {};
+  int last = (int)book.trackSeconds.size() - 1;
+  if (place.track > last) return {last, book.trackSeconds[last]};
+  float len = book.trackSeconds[place.track];
+  if (place.position < 0) place.position = 0;
+  if (place.position > len) place.position = len;
+  return place;
+}

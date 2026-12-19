@@ -8,3 +8,5 @@ float toBookSeconds(const Book& book, Place place);
 Place toPlace(const Book& book, float bookSeconds);
 // Index of the Chapter playing at bookSeconds, or -1 when none covers it.
 int chapterAt(const Book& book, float bookSeconds);
+// A saved place moved inside the book (a rescan can change its Tracks).
+Place clampToBook(const Book& book, Place place);

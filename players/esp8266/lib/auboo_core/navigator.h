@@ -17,6 +17,9 @@ struct Action {
 
 class Navigator {
  public:
+  // At most this many books are kept; older pages are let go (memory).
+  static constexpr size_t kMaxBooks = 40, kDropBooks = 20;
+
   Screen screen() const { return screen_; }
   int selected() const { return selected_; }
   Action handle(Key key);
@@ -49,5 +52,5 @@ class Navigator {
   std::optional<BookItem> nowPlaying_;
   std::vector<LibraryItem> libraries_;
   std::vector<BookItem> books_;
-  bool hasMore_ = false;
+  bool hasMore_ = false, dropped_ = false;  // dropped_: earlier pages were let go
 };

@@ -26,7 +26,7 @@ void Audio::begin() { out.SetGain(1.0); }
 bool Audio::play(const String& url, const String& token, float startSeconds) {
   stop();
   failed_ = false;
-  start_ = startSeconds;
+  start_ = last_ = startSeconds;
   source.setToken(token);
   if (!source.open(url.c_str())) {
     failed_ = true;
@@ -43,6 +43,7 @@ bool Audio::play(const String& url, const String& token, float startSeconds) {
 }
 
 void Audio::stop() {
+  if (buffer) last_ = heard();
   if (mp3.isRunning()) mp3.stop();
   source.close();
   delete buffer;
@@ -52,15 +53,23 @@ void Audio::stop() {
 
 bool Audio::loop() {
   if (!running_) return false;
-  if (mp3.isRunning() && mp3.loop()) return true;
+  if (mp3.isRunning() && mp3.loop()) {
+    last_ = heard();
+    return true;
+  }
+  last_ = heard();
   failed_ = source.broken();
   LOG("track stopped, failed=%d\n", failed_);
   stop();
   return false;
 }
 
-float Audio::elapsed() const {
-  if (!buffer) return start_;
+int Audio::status() const { return source.status(); }
+
+float Audio::elapsed() const { return buffer ? heard() : last_; }
+
+float Audio::heard() const {
+  if (!buffer) return last_;
   uint32_t fill = buffer->getFillLevel();
   uint32_t heard = source.getPos() > fill ? source.getPos() - fill : 0;
   return start_ + heard * 8.0f / (STREAM_KBPS * 1000.0f);
