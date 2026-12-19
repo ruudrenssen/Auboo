@@ -8,7 +8,7 @@ Rudy wants the first Auboo **Device**: a small handheld that plays Audiobooks fr
 
 ## Hardware (from the Deauther firmware's board config, `A_config.h`, `DSTIKE_DEAUTHER_MOSTER_V5`)
 
-- ESP8266 (about 80 KB RAM, roughly 40 KB free with Wi-Fi up), USB-serial chip for flashing, 18650 battery.
+- ESP8266 (about 80 KB RAM, roughly 40 KB free with Wi-Fi up), USB-serial chip for flashing, 18650 battery with on-board charger. Rudy keeps the 18650 as the power source and charges over USB between listens.
 - SH1106 1.3" 128×64 monochrome OLED on I2C (SDA GPIO5, SCL GPIO4), mounted flipped.
 - 3-way switch: UP = GPIO12, DOWN = GPIO13, press (A) = GPIO14.
 - One NeoPixel (GRB) on GPIO15, plain LED on GPIO16, DS3231 real-time clock on the same I2C bus.
