@@ -44,6 +44,12 @@ void setup() {
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   while (WiFi.status() != WL_CONNECTED) {
+    switch (WiFi.status()) {
+      case WL_NO_SSID_AVAIL: state = "wifi: network not found"; break;   // name, or 5 GHz only
+      case WL_WRONG_PASSWORD: state = "wifi: wrong password"; break;
+      case WL_CONNECT_FAILED: state = "wifi: connect failed"; break;
+      default: state = "wifi: connecting " WIFI_SSID;
+    }
     delay(250);
     draw();
   }
