@@ -43,6 +43,24 @@ pio run -e monster-dac -t upload    # later, with an I2S DAC board
 
 Host tests for the logic need only a C++ compiler: `make test`.
 
+## Playback test (do this first)
+
+Before the full firmware, check that the Monster plays Auboo's MP3 stream cleanly. On your Mac, make 15 minutes of test audio the same way Auboo does, and serve it:
+
+```sh
+ffmpeg -i book.m4b -map 0:a:0 -vn -c:a libmp3lame -b:a 64k -t 900 spike64.mp3
+ffmpeg -i book.m4b -map 0:a:0 -vn -c:a libmp3lame -b:a 32k -t 900 spike32.mp3
+python3 -m http.server 8000
+```
+
+Set `SPIKE_URL` in `include/secrets.h` to `http://<your Mac's IP>:8000/spike64.mp3`, wire up the line-out (below), then `pio run -e spike -t upload`.
+
+Listen for 10 minutes. It passes when there are no dropouts and the screen's `min` heap stays above 12000. If 64 kbit/s fails, try `spike32.mp3`, and set `STREAM_KBPS` in `include/config.h` to the rate that passed.
+
+| Date | Rate | Result | Min heap |
+|---|---|---|---|
+| | 64 | not run yet | |
+
 ## Line-out wiring (cheap route)
 
 The ESP8266 has no audio output. The firmware sends 1-bit audio out of the RX pin (GPIO3), and a small filter turns it into a line-level signal:
