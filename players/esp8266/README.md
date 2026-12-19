@@ -4,6 +4,12 @@ Firmware that turns a DSTIKE Deauther Monster V5 (ESP8266, 1.3" OLED, 3-way swit
 
 Design: [`docs/superpowers/specs/2026-12-19-esp8266-device-design.md`](../../docs/superpowers/specs/2026-12-19-esp8266-device-design.md).
 
+Run every command below from this folder (`players/esp8266`), not from the top of the Auboo repo:
+
+```sh
+cd players/esp8266
+```
+
 ## Install the tools (macOS)
 
 ```sh
