@@ -14,7 +14,6 @@ cd players/esp8266
 
 ```sh
 brew install platformio
-pip3 install esptool   # for the backup and restore below
 softwareupdate --install-rosetta --agree-to-license   # Apple silicon Macs only
 ```
 
@@ -25,15 +24,17 @@ Plug the Monster in with a data USB cable. It shows up as `/dev/cu.usbserial-*` 
 ## Back up the Deauther firmware first
 
 ```sh
-esptool.py flash_id                                  # note "Detected flash size", e.g. 4MB
-esptool.py read_flash 0 0x400000 deauther-backup.bin # 0x400000 = 4 MB; use 0x100000 for 1 MB
+pio pkg exec -p tool-esptoolpy -- esptool.py flash_id   # note "Detected flash size", e.g. 4MB
+pio pkg exec -p tool-esptoolpy -- esptool.py read_flash 0 0x400000 deauther-backup.bin   # 0x100000 for 1 MB
 ```
 
 Keep `deauther-backup.bin` somewhere safe. To go back to the Deauther firmware at any time:
 
 ```sh
-esptool.py write_flash 0 deauther-backup.bin
+pio pkg exec -p tool-esptoolpy -- esptool.py write_flash 0 deauther-backup.bin
 ```
+
+`pio pkg exec -p tool-esptoolpy` runs the esptool that PlatformIO already installed, so nothing else is needed. Without a backup, the Deauther project's releases page has ready-made firmware files for DSTIKE boards.
 
 ## Secrets
 
