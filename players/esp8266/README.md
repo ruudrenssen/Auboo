@@ -36,6 +36,14 @@ pio pkg exec -p tool-esptoolpy -- esptool.py write_flash 0 deauther-backup.bin
 
 `pio pkg exec -p tool-esptoolpy` runs the esptool that PlatformIO already installed, so nothing else is needed. Without a backup, the Deauther project's releases page has ready-made firmware files for DSTIKE boards.
 
+## Erase the chip once
+
+The Deauther firmware leaves Wi-Fi settings at the end of the flash that make the board restart as soon as Wi-Fi starts. Erase everything once before the first Auboo flash:
+
+```sh
+pio run -e spike -t erase
+```
+
 ## Secrets
 
 ```sh
