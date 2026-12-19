@@ -18,6 +18,7 @@ static AudioGeneratorMP3 *mp3;
 static AudioOutputI2SNoDAC *out;
 static uint32_t started, lastDraw, minHeap = UINT32_MAX, dropouts;
 static const char *state = "connecting";
+static String resetReason;
 
 static void draw() {
   char line[32];
@@ -30,8 +31,12 @@ static void draw() {
   display.drawStr(0, 38, line);
   snprintf(line, sizeof line, "heap  %lu (min %lu)", (unsigned long)ESP.getFreeHeap(), (unsigned long)minHeap);
   display.drawStr(0, 50, line);
-  snprintf(line, sizeof line, "net events %lu", (unsigned long)dropouts);
-  display.drawStr(0, 62, line);
+  if (started) {
+    snprintf(line, sizeof line, "net events %lu", (unsigned long)dropouts);
+    display.drawStr(0, 62, line);
+  } else {
+    display.drawStr(0, 62, resetReason.c_str());  // why the board last restarted
+  }
   display.sendBuffer();
 }
 
@@ -39,6 +44,7 @@ static void draw() {
 static void onStatus(void *, int, const char *) { dropouts++; }
 
 void setup() {
+  resetReason = "reset: " + ESP.getResetReason();
   display.begin();
   draw();
   WiFi.mode(WIFI_STA);
