@@ -120,7 +120,7 @@ inline std::string progressBody(const Progress& p) {
   JsonDocument doc;
   doc["track"] = p.place.track;
   doc["position"] = p.place.position;
-  doc["savedAt"] = toIsoUtc(p.savedAt);
+  if (p.savedAt > 0) doc["savedAt"] = toIsoUtc(p.savedAt);  // else the service uses its own clock
   std::string out;
   serializeJson(doc, out);
   return out;

@@ -1,0 +1,22 @@
+// Plays one Track's MP3 stream to the line-out (RX pin) or, with AUBOO_DAC, an I2S DAC.
+#pragma once
+#include <Arduino.h>
+
+class Audio {
+ public:
+  void begin();
+  // Starts the Track's stream; startSeconds is where the stream begins in the Track.
+  bool play(const String& url, const String& token, float startSeconds);
+  void stop();
+  // Call as often as possible. Returns false once the Track ended or the stream failed.
+  bool loop();
+  bool running() const { return running_; }
+  // True when the stream could not be opened or the decoder gave up.
+  bool failed() const { return failed_; }
+  // Seconds into the Track that the listener has heard (from the MP3's constant bitrate).
+  float elapsed() const;
+
+ private:
+  bool running_ = false, failed_ = false;
+  float start_ = 0;
+};

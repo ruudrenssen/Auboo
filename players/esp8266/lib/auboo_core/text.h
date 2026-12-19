@@ -12,3 +12,8 @@ std::string clip(const std::string& latin1, size_t maxChars);
 // "2026-12-19T17:00:00Z", with optional fraction and +hh:mm offset. 0 if unreadable.
 int64_t parseIsoUtc(const char* text);
 std::string toIsoUtc(int64_t unixSeconds);
+
+// "4:12:07" (whole seconds, negative shown as 0).
+std::string formatClock(float seconds);
+// Percent-encodes everything except A-Z a-z 0-9 - _ . ~
+std::string urlEncode(const std::string& value);

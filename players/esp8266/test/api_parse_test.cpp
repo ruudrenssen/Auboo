@@ -112,3 +112,7 @@ TEST_CASE("malformed replies are refused") {
   CHECK_FALSE(parseAudiobook(d, b));
   CHECK_FALSE(parseProgress(e, pr));
 }
+
+TEST_CASE("without a clock the service picks the save time") {
+  CHECK(progressBody({{0, 12}, 0}) == R"({"track":0,"position":12})");
+}

@@ -79,3 +79,25 @@ std::string toIsoUtc(int64_t t) {
            static_cast<int>(secs / 60 % 60), static_cast<int>(secs % 60));
   return buf;
 }
+
+std::string formatClock(float seconds) {
+  long s = seconds > 0 ? static_cast<long>(seconds) : 0;
+  char buf[48];
+  snprintf(buf, sizeof buf, "%ld:%02ld:%02ld", s / 3600, s / 60 % 60, s % 60);
+  return buf;
+}
+
+std::string urlEncode(const std::string& v) {
+  static const char* hex = "0123456789ABCDEF";
+  std::string out;
+  for (unsigned char c : v) {
+    if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' || c == '~') {
+      out += static_cast<char>(c);
+    } else {
+      out += '%';
+      out += hex[c >> 4];
+      out += hex[c & 15];
+    }
+  }
+  return out;
+}

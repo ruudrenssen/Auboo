@@ -1,0 +1,67 @@
+#include "audio.h"
+#include <AudioFileSourceBuffer.h>
+#include <AudioGeneratorMP3.h>
+#include "auth_http_source.h"
+#include "config.h"
+#include "log.h"
+#ifdef AUBOO_DAC
+#include <AudioOutputI2S.h>
+#else
+#include <AudioOutputI2SNoDAC.h>
+#endif
+
+static constexpr uint32_t kBufferBytes = 8192;
+
+static AuthHttpSource source;
+static AudioFileSourceBuffer* buffer;
+static AudioGeneratorMP3 mp3;
+#ifdef AUBOO_DAC
+static AudioOutputI2S out;
+#else
+static AudioOutputI2SNoDAC out;
+#endif
+
+void Audio::begin() { out.SetGain(1.0); }
+
+bool Audio::play(const String& url, const String& token, float startSeconds) {
+  stop();
+  failed_ = false;
+  start_ = startSeconds;
+  source.setToken(token);
+  if (!source.open(url.c_str())) {
+    failed_ = true;
+    return false;
+  }
+  buffer = new AudioFileSourceBuffer(&source, kBufferBytes);
+  if (!mp3.begin(buffer, &out)) {
+    stop();
+    failed_ = true;
+    return false;
+  }
+  running_ = true;
+  return true;
+}
+
+void Audio::stop() {
+  if (mp3.isRunning()) mp3.stop();
+  source.close();
+  delete buffer;
+  buffer = nullptr;
+  running_ = false;
+}
+
+bool Audio::loop() {
+  if (!running_) return false;
+  if (mp3.isRunning() && mp3.loop()) return true;
+  failed_ = source.broken();
+  LOG("track stopped, failed=%d\n", failed_);
+  stop();
+  return false;
+}
+
+float Audio::elapsed() const {
+  if (!buffer) return start_;
+  uint32_t fill = buffer->getFillLevel();
+  uint32_t heard = source.getPos() > fill ? source.getPos() - fill : 0;
+  return start_ + heard * 8.0f / (STREAM_KBPS * 1000.0f);
+}
