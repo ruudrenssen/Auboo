@@ -59,6 +59,7 @@ A new private repository `auboo-device-esp8266` in Rudy's GitHub account, added 
 ### Line-out (cheap route)
 - ESP8266Audio's `AudioOutputI2SNoDAC`: 1-bit delta-sigma on RX (GPIO3). An RC low-pass filter plus a DC-blocking capacitor feeds a 3.5 mm jack. The README has the wiring diagram and part values. Fine for speech; some hiss expected.
 - Serial logging moves off RX: use `Serial1` (TX only on GPIO2) or log only when built with a debug flag, because RX now carries audio.
+- Rudy won't listen while USB is plugged in, so the USB-serial chip's link to RX needs no board fix. Expect noise if USB is connected during playback.
 - Later: `AudioOutputI2S` to an I2S DAC (PCM5102A-style). I2S uses GPIO15 (bit clock), GPIO2 (word select) and GPIO3 (data). GPIO15 is the NeoPixel's pin, so with the DAC the NeoPixel is not used (it may flicker). A build flag chooses the output.
 
 ### Audio stream
