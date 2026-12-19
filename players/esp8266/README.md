@@ -15,7 +15,10 @@ cd players/esp8266
 ```sh
 brew install platformio
 pip3 install esptool   # for the backup and restore below
+softwareupdate --install-rosetta --agree-to-license   # Apple silicon Macs only
 ```
+
+The ESP8266 compiler only comes as an Intel build, so Apple silicon Macs (M1 and later) need Rosetta. Without it the build stops with `Bad CPU type in executable`.
 
 Plug the Monster in with a data USB cable. It shows up as `/dev/cu.usbserial-*` or `/dev/cu.wchusbserial-*`. If nothing appears, install the driver for the board's USB-serial chip (CH340: the WCH driver for macOS) and plug it in again.
 
