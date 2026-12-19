@@ -87,9 +87,9 @@ TEST_CASE("more books load at the end of the list") {
   CHECK(n.handle(Key::Down).kind == K::None);
   CHECK(n.handle(Key::Down).kind == K::LoadMoreBooks);
   n.setBooks({{"3", "Three"}}, false, true);
-  CHECK(n.selected() == 1);
+  CHECK(n.selected() == 2);  // row 0 is Back
   n.handle(Key::Down);
-  CHECK(n.selected() == 2);
+  CHECK(n.selected() == 3);
   CHECK(n.handle(Key::Down).kind == K::None);
 }
 
@@ -103,7 +103,13 @@ TEST_CASE("pairing and unpairing") {
   down(n, 1);
   n.handle(Key::Press);
   CHECK(n.screen() == Screen::Info);
-  CHECK(n.listItems() == std::vector<std::string>{"Unpair this Device"});
+  CHECK(n.listItems() == std::vector<std::string>{"< Back", "Unpair this Device"});
+  CHECK(n.selected() == 0);  // starts on Back, not on Unpair
+  CHECK(n.handle(Key::Press).kind == K::None);
+  CHECK(n.screen() == Screen::Home);
+  down(n, 1);
+  n.handle(Key::Press);
+  down(n, 1);
   CHECK(n.handle(Key::Press).kind == K::Unpair);
 }
 
@@ -126,14 +132,38 @@ TEST_CASE("only two pages of books are kept; going above them starts over") {
   down(n, 20);
   CHECK(n.handle(Key::Down).kind == K::LoadMoreBooks);
   n.setBooks(page(40, 20), true, true);
-  CHECK(n.listItems().size() == 40);
-  CHECK(n.listItems().front() == "Book 20");
-  CHECK(n.selected() == 19);  // still on Book 39
+  CHECK(n.listItems().size() == 41);  // Back + 40 books
+  CHECK(n.listItems()[1] == "Book 20");
+  CHECK(n.listItems()[n.selected()] == "Book 39");
   down(n, 1);
   CHECK(n.listItems()[n.selected()] == "Book 40");
   for (int i = 0; i < 20; i++) n.handle(Key::Up);
-  CHECK(n.selected() == 0);
+  CHECK(n.listItems()[n.selected()] == "Book 20");
   Action a = n.handle(Key::Up);
   CHECK(a.kind == K::LoadBooks);
   CHECK(a.id == "a");
+}
+
+TEST_CASE("Libraries and book lists start with a Back row") {
+  Navigator n;
+  n.showHome();
+  n.handle(Key::Press);  // Libraries
+  n.setLibraries({{"a", "Fiction"}, {"b", "Kids"}});
+  CHECK(n.listItems() == std::vector<std::string>{"< Back", "Fiction", "Kids"});
+  CHECK(n.selected() == 1);  // the first Library, Back just above it
+  n.handle(Key::Down);
+  n.handle(Key::Press);  // Kids
+  n.setBooks({{"x", "Dune"}}, false, false);
+  CHECK(n.listItems() == std::vector<std::string>{"< Back", "Dune"});
+  CHECK(n.selected() == 1);
+  n.handle(Key::Up);
+  CHECK(n.selected() == 0);
+  CHECK(n.handle(Key::Press).kind == K::None);
+  CHECK(n.screen() == Screen::Libraries);
+  CHECK(n.listItems()[n.selected()] == "Kids");  // back on the Library you came from
+  n.handle(Key::Up);
+  n.handle(Key::Up);
+  CHECK(n.selected() == 0);
+  n.handle(Key::Press);
+  CHECK(n.screen() == Screen::Home);
 }

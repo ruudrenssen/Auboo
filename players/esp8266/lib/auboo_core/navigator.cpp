@@ -5,15 +5,29 @@ static const char* const kResume = "Resume";
 static const char* const kLibraries = "Libraries";
 static const char* const kInfo = "Pairing / Wi-Fi info";
 static const char* const kUnpair = "Unpair this Device";
+static const char* const kBack = "< Back";
+
+// Every list below Home starts with a Back row.
+static bool hasBack(Screen s) { return s == Screen::Libraries || s == Screen::Books || s == Screen::Info; }
 
 void Navigator::go(Screen s) {
   screen_ = s;
-  selected_ = 0;
+  // Lists open on their first real row; Info opens on Back so Unpair is never one press away.
+  selected_ = hasBack(s) && s != Screen::Info ? 1 : 0;
+}
+
+void Navigator::back() {
+  if (screen_ == Screen::Books) {
+    go(Screen::Libraries);
+    selected_ = librarySelected_ + 1;
+  } else {
+    go(Screen::Home);
+  }
 }
 
 void Navigator::setLibraries(std::vector<LibraryItem> libraries) {
   libraries_ = std::move(libraries);
-  if (screen_ == Screen::Libraries) selected_ = 0;
+  if (screen_ == Screen::Libraries) selected_ = libraries_.empty() ? 0 : 1;
 }
 
 void Navigator::setBooks(std::vector<BookItem> books, bool hasMore, bool append) {
@@ -21,13 +35,13 @@ void Navigator::setBooks(std::vector<BookItem> books, bool hasMore, bool append)
     books_.insert(books_.end(), books.begin(), books.end());
     while (books_.size() > kMaxBooks) {
       books_.erase(books_.begin(), books_.begin() + kDropBooks);
-      if (screen_ == Screen::Books) selected_ = selected_ > (int)kDropBooks ? selected_ - (int)kDropBooks : 0;
+      if (screen_ == Screen::Books) selected_ = selected_ > (int)kDropBooks + 1 ? selected_ - (int)kDropBooks : 1;
       dropped_ = true;
     }
   } else {
     dropped_ = false;
     books_ = std::move(books);
-    if (screen_ == Screen::Books) selected_ = 0;
+    if (screen_ == Screen::Books) selected_ = books_.empty() ? 0 : 1;
   }
   hasMore_ = hasMore;
 }
@@ -43,6 +57,7 @@ std::vector<std::string> Navigator::homeItems() const {
 
 std::vector<std::string> Navigator::listItems() const {
   std::vector<std::string> items;
+  if (hasBack(screen_)) items.push_back(kBack);
   switch (screen_) {
     case Screen::Home:
       return homeItems();
@@ -90,13 +105,14 @@ Action Navigator::handle(Key key) {
 
   int n = rows();
   if (key == Key::Up) {
-    if (selected_ > 0) {
-      selected_--;
-    } else if (screen_ == Screen::Books && dropped_) {
+    if (selected_ == 1 && screen_ == Screen::Books && dropped_) {
       // The pages above were let go and can't be fetched backwards: start the list over.
       a = {Action::LoadBooks, libraries_[librarySelected_].id, 0};
       books_.clear();
       hasMore_ = dropped_ = false;
+      selected_ = 0;
+    } else if (selected_ > 0) {
+      selected_--;
     }
     return a;
   }
@@ -106,16 +122,15 @@ Action Navigator::handle(Key key) {
     return a;
   }
   if (key == Key::Hold) {
-    if (screen_ == Screen::Books) {
-      go(Screen::Libraries);
-      selected_ = librarySelected_;
-    } else {
-      go(Screen::Home);
-    }
+    back();
     return a;
   }
   // Press
   if (n == 0) return a;
+  if (hasBack(screen_) && selected_ == 0) {
+    back();
+    return a;
+  }
   switch (screen_) {
     case Screen::Home: {
       std::string item = homeItems()[selected_];
@@ -133,14 +148,14 @@ Action Navigator::handle(Key key) {
       break;
     }
     case Screen::Libraries:
-      librarySelected_ = selected_;
-      a = {Action::LoadBooks, libraries_[selected_].id, 0};
+      librarySelected_ = selected_ - 1;
+      a = {Action::LoadBooks, libraries_[librarySelected_].id, 0};
       books_.clear();
       hasMore_ = false;
       go(Screen::Books);
       break;
     case Screen::Books:
-      a = {Action::Play, books_[selected_].id, 0};
+      a = {Action::Play, books_[selected_ - 1].id, 0};
       go(Screen::Playing);
       break;
     case Screen::Info:
