@@ -94,6 +94,7 @@ void Display::playing(const std::string& book, const std::string& chapter, float
     return;
   }
   u8g2.drawStr(2, 48, loading ? "..." : paused ? "||" : ">");
+  u8g2.drawStr(2, 61, "< Back: hold");  // holding press goes back to the menu
   std::string now = formatClock(bookSeconds), left = "-" + formatClock(totalSeconds - bookSeconds);
   u8g2.drawStr(126 - u8g2.getStrWidth(now.c_str()), 48, now.c_str());
   u8g2.drawStr(126 - u8g2.getStrWidth(left.c_str()), 61, left.c_str());
