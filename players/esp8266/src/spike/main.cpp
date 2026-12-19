@@ -30,15 +30,13 @@ static void draw() {
   display.drawStr(0, 38, line);
   snprintf(line, sizeof line, "heap  %lu (min %lu)", (unsigned long)ESP.getFreeHeap(), (unsigned long)minHeap);
   display.drawStr(0, 50, line);
-  snprintf(line, sizeof line, "stalls %lu", (unsigned long)dropouts);
+  snprintf(line, sizeof line, "net events %lu", (unsigned long)dropouts);
   display.drawStr(0, 62, line);
   display.sendBuffer();
 }
 
-// Called by the HTTP source when it had to wait for data: a stall the listener hears.
-static void onStatus(void *, int code, const char *) {
-  if (code == 2 /* reconnect */ || code == 3 /* waiting */) dropouts++;
-}
+// The HTTP source and the buffer report trouble (reconnects, no data, underflow) here.
+static void onStatus(void *, int, const char *) { dropouts++; }
 
 void setup() {
   display.begin();
@@ -53,6 +51,7 @@ void setup() {
   file = new AudioFileSourceHTTPStream(SPIKE_URL);
   file->RegisterStatusCB(onStatus, nullptr);
   buffer = new AudioFileSourceBuffer(file, 8192);
+  buffer->RegisterStatusCB(onStatus, nullptr);
   out = new AudioOutputI2SNoDAC();
   mp3 = new AudioGeneratorMP3();
   mp3->begin(buffer, out);
