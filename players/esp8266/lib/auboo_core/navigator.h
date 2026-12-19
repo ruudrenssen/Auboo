@@ -44,6 +44,7 @@ class Navigator {
 
  private:
   void go(Screen s);
+  void back();  // one level up: Books -> Libraries -> Home
   int rows() const { return static_cast<int>(listItems().size()); }
 
   Screen screen_ = Screen::Connecting;
