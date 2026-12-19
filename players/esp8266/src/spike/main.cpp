@@ -11,7 +11,7 @@
 #include "config.h"
 #include "secrets_guard.h"
 
-static U8G2_SH1106_128X64_NONAME_F_HW_I2C display(U8G2_R2, U8X8_PIN_NONE, PIN_SCL, PIN_SDA);
+static U8G2_SH1106_128X64_NONAME_F_HW_I2C display(SCREEN_ROTATION, U8X8_PIN_NONE, PIN_SCL, PIN_SDA);
 static AudioFileSourceHTTPStream *file;
 static AudioFileSourceBuffer *buffer;
 static AudioGeneratorMP3 *mp3;

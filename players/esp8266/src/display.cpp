@@ -3,7 +3,7 @@
 #include "config.h"
 #include "text.h"
 
-static U8G2_SH1106_128X64_NONAME_F_HW_I2C u8g2(U8G2_R2, U8X8_PIN_NONE, PIN_SCL, PIN_SDA);
+static U8G2_SH1106_128X64_NONAME_F_HW_I2C u8g2(SCREEN_ROTATION, U8X8_PIN_NONE, PIN_SCL, PIN_SDA);
 static const uint8_t* const kSmall = u8g2_font_6x12_tf;  // Latin-1
 static const uint8_t* const kBig = u8g2_font_10x20_tf;
 static constexpr int kRowH = 12, kRows = 4;
