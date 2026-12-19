@@ -8,7 +8,7 @@ Rudy wants the first Auboo **Device**: a small handheld that plays Audiobooks fr
 
 ## Hardware (from the Deauther firmware's board config, `A_config.h`, `DSTIKE_DEAUTHER_MOSTER_V5`)
 
-- ESP8266 (about 80 KB RAM, roughly 40 KB free with Wi-Fi up), USB-serial chip for flashing, 18650 battery with on-board charger. Rudy keeps the 18650 as the power source and charges over USB between listens.
+- ESP8266 (about 80 KB RAM, roughly 40 KB free with Wi-Fi up), USB-serial chip for flashing, 18650 battery with on-board charger. Rudy keeps the 18650 as the power source and charges over USB between listens. Running on two AA batteries (with a step-up board) is a later to-do in `docs/ROADMAP.md`.
 - SH1106 1.3" 128×64 monochrome OLED on I2C (SDA GPIO5, SCL GPIO4), mounted flipped.
 - 3-way switch: UP = GPIO12, DOWN = GPIO13, press (A) = GPIO14.
 - One NeoPixel (GRB) on GPIO15, plain LED on GPIO16, DS3231 real-time clock on the same I2C bus.
@@ -64,7 +64,7 @@ A new private repository `auboo-device-esp8266` in Rudy's GitHub account, added 
 
 ### Audio stream
 - `GET /api/v1/audiobooks/{id}/tracks/{track}/stream?format=mp3&bitrate=64&start={seconds}` with `Authorization: Bearer <token>`. The service transcodes any source format.
-- *My call:* today the service keeps the source's sample rate and channels (usually 44.1 kHz stereo), which is at the edge of what the ESP8266 decodes comfortably next to Wi-Fi and the screen. The service gets a small, optional addition to the stream route, `channels=1` and `sampleRate=22050` (Web Player unaffected), and the Device asks for mono 22.05 kHz MP3 at 32 or 64 kbit/s. The first build step is a spike that proves stable playback with these settings before the UI is built.
+- The service keeps the source's sample rate and channels (usually 44.1 kHz stereo), which is at the edge of what the ESP8266 decodes comfortably next to Wi-Fi and the screen. The first build uses the stream as it is today and starts with a spike that proves stable playback (fall back to 32 kbit/s if 64 stutters). A mono 22.05 kHz option on the service is a later to-do in `docs/ROADMAP.md` (Rudy, 2026-12-19).
 - Seeking uses `start` (a new request and a new ffmpeg run on the service), so the Device only seeks when a skip is finished.
 - At the end of a Track, the next Track starts at 0. At the end of the Audiobook, playback stops on the Playing screen.
 

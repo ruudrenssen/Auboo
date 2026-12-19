@@ -47,4 +47,7 @@ An Admin adds and removes Libraries on the **Libraries** page (ADR 0011). Add cr
 
 ## Later: Players
 - Devices find the service by mDNS (`_auboo._tcp`, ADR 0007). This needs the service on the host network, or an mDNS reflector, so it is built and tested with the first Device.
+- ESP8266 Device on the DSTIKE Deauther Monster V5: design in `docs/superpowers/specs/2026-12-19-esp8266-device-design.md`. To-dos for later:
+  - Run it on two AA batteries. Two AAs give too little voltage for the ESP8266 on their own, so this needs a small step-up board wired into the battery input.
+  - Mono stream: an optional mono 22.05 kHz MP3 on the stream route, lighter for the ESP8266 to decode than today's 44.1 kHz stereo.
 Each is its own git submodule (see README): iOS and Android Apps, a PWA, the LILYGO T5 e-paper Device, and the ESP8266 Device.
