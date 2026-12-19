@@ -1,0 +1,1 @@
+Plain C++17 logic shared by the firmware and the host tests. No Arduino headers here.

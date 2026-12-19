@@ -49,6 +49,24 @@ jobs:
       - uses: actions/checkout@v4
       - run: npx -y @redocly/cli@latest lint docs/api/openapi.yaml
 
+  device:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: players/esp8266
+    steps:
+      - uses: actions/checkout@v4
+      - name: Host tests
+        run: make test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build the firmware
+        run: |
+          pip install -q platformio
+          cp include/secrets.example.h include/secrets.h
+          pio run -e monster -e monster-dac -e spike
+
   images:
     # Multi-arch images for NAS, Raspberry Pi and home servers.
     # Pull requests only build; main and version tags also push to GHCR.

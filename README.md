@@ -18,6 +18,7 @@ Start with the main service. Once authentication and streaming are available, pl
 - `backend/`: the service, in Go (ADR 0002)
 - `frontend/`: the Web Player, in SvelteKit, served by Caddy (ADR 0001)
 - `docs/api/openapi.yaml`: the REST API every Player uses
+- `players/esp8266/`: firmware for the DSTIKE Deauther Monster V5 Device (see its README). It will move to its own repository as a submodule.
 - `CONTEXT.md` and `docs/adr/`: domain glossary and decisions
 
 ## Getting started
