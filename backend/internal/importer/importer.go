@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -128,7 +129,10 @@ func (im *Importer) reserveFolder(ctx context.Context, imp *store.Import, lib li
 	name := base
 	for n := 2; ; n++ {
 		_, err := os.Lstat(filepath.Join(im.Root, lib.Name, name))
-		if !taken[strings.ToLower(name)] && errors.Is(err, os.ErrNotExist) {
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return "", fmt.Errorf("the service can't look inside the Library Folder %q: %w", lib.Name, err)
+		}
+		if !taken[strings.ToLower(name)] && err != nil {
 			break
 		}
 		if n > 999 {
@@ -165,15 +169,41 @@ func FolderName(title, fallback string) string {
 }
 
 func (im *Importer) fail(ctx context.Context, imp store.Import, err error) {
-	msg := err.Error()
+	msg := FailureMessage(err)
 	if !IsRefused(err) {
 		im.logger().Error("youtube import failed", "url", imp.URL, "err", err)
-		msg = "metube could not be reached. Is it running?"
 	}
 	now := im.now().UTC().Truncate(time.Second)
 	imp.Status, imp.Error, imp.FinishedAt = store.ImportFailed, msg, &now
 	if err := im.Store.SaveImport(context.WithoutCancel(ctx), imp); err != nil {
 		im.logger().Error("save import", "err", err)
+	}
+}
+
+// FailureMessage is what the Import page shows for err: metube's own refusal,
+// metube being unreachable or slow, metube answering with an error, or a
+// problem on the service's side. Only the first two used to be told apart,
+// so every other failure read as "metube could not be reached".
+func FailureMessage(err error) string {
+	if IsRefused(err) {
+		return err.Error()
+	}
+	var me *MetubeError
+	if !errors.As(err, &me) {
+		return "The import could not start: " + err.Error()
+	}
+	var ne net.Error
+	switch {
+	case errors.As(me.Err, &ne) && ne.Timeout():
+		return "metube did not answer in time. Is it overloaded or stuck? Check its log."
+	case me.Unreachable:
+		return "metube could not be reached. Is it running? (" + me.Err.Error() + ")"
+	default:
+		msg := me.Err.Error()
+		if r := []rune(msg); len(r) > 300 {
+			msg = string(r[:300]) + "…"
+		}
+		return "metube answered with an error: " + msg
 	}
 }
 

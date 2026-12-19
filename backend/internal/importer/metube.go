@@ -77,21 +77,31 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	}
 	res, err := c.client().Do(req)
 	if err != nil {
-		return fmt.Errorf("metube: %w", err)
+		return &MetubeError{Err: err, Unreachable: true}
 	}
 	defer res.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(res.Body, 64<<20))
 	if err != nil {
-		return fmt.Errorf("metube: %w", err)
+		return &MetubeError{Err: err}
 	}
 	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("metube: %s %s: %s %s", method, path, res.Status, strings.TrimSpace(string(data)))
+		return &MetubeError{Err: fmt.Errorf("%s %s: %s %s", method, path, res.Status, strings.TrimSpace(string(data)))}
 	}
 	if err := json.Unmarshal(data, out); err != nil {
-		return fmt.Errorf("metube: %s %s: %w", method, path, err)
+		return &MetubeError{Err: fmt.Errorf("%s %s: %w", method, path, err)}
 	}
 	return nil
 }
+
+// MetubeError is a failed call to metube. Unreachable means no answer came
+// at all, such as when the metube container is not running.
+type MetubeError struct {
+	Err         error
+	Unreachable bool
+}
+
+func (e *MetubeError) Error() string { return "metube: " + e.Err.Error() }
+func (e *MetubeError) Unwrap() error { return e.Err }
 
 type statusReply struct {
 	Status  string `json:"status"`
