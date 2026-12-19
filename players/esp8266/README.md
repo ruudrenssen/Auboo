@@ -53,7 +53,7 @@ ffmpeg -i book.m4b -map 0:a:0 -vn -c:a libmp3lame -b:a 32k -t 900 spike32.mp3
 python3 -m http.server 8000
 ```
 
-Set `SPIKE_URL` in `include/secrets.h` to `http://<your Mac's IP>:8000/spike64.mp3`, wire up the line-out (below), then `pio run -e spike -t upload`.
+Set `SPIKE_URL` in `include/secrets.h` to `http://<your Mac's IP>:8000/spike64.mp3`. Find your Mac's IP with `ipconfig getifaddr en0` (or System Settings → Wi-Fi → Details); `localhost` won't work, because to the Monster that means itself. Then wire up the line-out (below), then `pio run -e spike -t upload`.
 
 Listen for 10 minutes. It passes when there are no dropouts, `net events` stays at 0, and the screen's `min` heap stays above 12000. If 64 kbit/s fails, try `spike32.mp3`, and set `STREAM_KBPS` in `include/config.h` to the rate that passed.
 
