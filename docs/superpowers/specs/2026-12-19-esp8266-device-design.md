@@ -1,6 +1,6 @@
 # ESP8266 Device on the DSTIKE Deauther Monster V5: design
 
-Date: 2026-12-19 · Status: draft for Rudy's review
+Date: 2026-12-19 · Status: approved by Rudy (2026-12-19)
 
 ## Intent
 
