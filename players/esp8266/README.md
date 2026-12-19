@@ -128,4 +128,4 @@ GPIO15 also drives the RGB LED, so the `monster-dac` build leaves the LED off (i
 ## Controls
 
 - Lists: up/down move, press opens. Every list below Home starts with a "< Back" row; holding press also goes back.
-- Playing: press = play/pause, up = skip back, down = skip forward, hold press = back to the menu (the book keeps playing; the screen shows "< Back: hold" as a reminder). Holding up or down, or tapping quickly, walks the steps 6 × 10 s, 4 × 1 min, 4 × 15 min, then 1 h each. After 1 s without input, playback continues at the new spot.
+- Playing: press = play/pause, up = skip back, down = skip forward, hold press = back to the menu (the book keeps playing; the screen shows "<Back: hold" as a reminder). Holding up or down, or tapping quickly, walks the steps 6 × 10 s, 4 × 1 min, 4 × 15 min, then 1 h each. After 1 s without input, playback continues at the new spot.
