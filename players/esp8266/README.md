@@ -87,6 +87,24 @@ The 10 µF capacitor's + side faces the ESP8266. Expect a little hiss: it's fine
 
 GPIO15 also drives the RGB LED, so the `monster-dac` build leaves the LED off (it may flicker).
 
+## First run
+
+1. Fill in `include/secrets.h` (above) and flash with `pio run -e monster -t upload`.
+2. The screen shows "Connecting to <your network>", then a Pairing Code.
+3. In the Web Player, signed in, open `<your Auboo address>/pair` and enter the code. The Device goes to Home.
+
+## Try it on the device
+
+- [ ] Pairs with the code on the screen.
+- [ ] Libraries open, books list, and scrolling past the 20th book loads more.
+- [ ] A book plays from where you left it in the Web Player.
+- [ ] Press pauses and plays.
+- [ ] Holding down walks 10 s, 1 min, 15 min, 1 h steps; after 1 s it plays from the new spot. Same for up (back).
+- [ ] Holding press goes Home, with "Now playing" on top; pressing it returns without a restart.
+- [ ] Pause on the Device, listen on in the Web Player, press play on the Device: it jumps to the Web Player's spot.
+- [ ] Listen on the Device, then open the book in the Web Player: it starts where the Device was (within 30 s).
+- [ ] Unpair it on the Web Player's Your Players page: the Device shows a new Pairing Code.
+
 ## Controls
 
 - Lists: up/down move, press opens, hold press goes back.
