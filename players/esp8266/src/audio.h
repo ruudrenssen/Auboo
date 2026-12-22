@@ -1,4 +1,4 @@
-// Plays one Track's MP3 stream to the line-out (RX pin) or, with AUBOO_DAC, an I2S DAC.
+// Plays one Track's MP3 stream to an I2S DAC, or with AUBOO_RX_OUT to the RX-pin line-out.
 #pragma once
 #include <Arduino.h>
 

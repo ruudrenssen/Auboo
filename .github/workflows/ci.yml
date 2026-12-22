@@ -65,7 +65,7 @@ jobs:
         run: |
           pip install -q platformio
           cp include/secrets.example.h include/secrets.h
-          pio run -e monster -e monster-dac -e spike
+          pio run -e monster -e monster-rx -e spike -e spike-rx
 
   images:
     # Multi-arch images for NAS, Raspberry Pi and home servers.
