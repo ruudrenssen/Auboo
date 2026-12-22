@@ -4,10 +4,10 @@
 #include "auth_http_source.h"
 #include "config.h"
 #include "log.h"
-#ifdef AUBOO_DAC
-#include <AudioOutputI2S.h>
-#else
+#ifdef AUBOO_RX_OUT
 #include <AudioOutputI2SNoDAC.h>
+#else
+#include <AudioOutputI2S.h>
 #endif
 
 static constexpr uint32_t kBufferBytes = 8192;
@@ -15,10 +15,10 @@ static constexpr uint32_t kBufferBytes = 8192;
 static AuthHttpSource source;
 static AudioFileSourceBuffer* buffer;
 static AudioGeneratorMP3 mp3;
-#ifdef AUBOO_DAC
-static AudioOutputI2S out;
+#ifdef AUBOO_RX_OUT
+static AudioOutputI2SNoDAC out;  // 1-bit audio on RX
 #else
-static AudioOutputI2SNoDAC out;
+static AudioOutputI2S out;  // DAC: BCK GPIO15, LRCK GPIO2, DIN GPIO3 (RX)
 #endif
 
 void Audio::begin() { out.SetGain(1.0); }

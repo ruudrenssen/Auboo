@@ -1,4 +1,4 @@
-// Playback test (throwaway): streams SPIKE_URL to the RX-pin line-out and shows
+// Playback test (throwaway): streams SPIKE_URL to the DAC (or the RX-pin line-out) and shows
 // free memory and elapsed time on the screen. See README, "Playback test".
 #include <Arduino.h>
 #include <ESP8266WiFi.h>
@@ -6,7 +6,13 @@
 #include <AudioFileSourceHTTPStream.h>
 #include <AudioFileSourceBuffer.h>
 #include <AudioGeneratorMP3.h>
+#ifdef AUBOO_RX_OUT
 #include <AudioOutputI2SNoDAC.h>
+typedef AudioOutputI2SNoDAC Output;
+#else
+#include <AudioOutputI2S.h>
+typedef AudioOutputI2S Output;
+#endif
 
 #include "config.h"
 #include "secrets_guard.h"
@@ -15,7 +21,7 @@ static U8G2_SH1106_128X64_NONAME_F_HW_I2C display(SCREEN_ROTATION, U8X8_PIN_NONE
 static AudioFileSourceHTTPStream *file;
 static AudioFileSourceBuffer *buffer;
 static AudioGeneratorMP3 *mp3;
-static AudioOutputI2SNoDAC *out;
+static Output *out;
 static uint32_t started, lastDraw, minHeap = UINT32_MAX, dropouts;
 static const char *state = "connecting";
 static String resetReason;
@@ -64,7 +70,7 @@ void setup() {
   file->RegisterStatusCB(onStatus, nullptr);
   buffer = new AudioFileSourceBuffer(file, 8192);
   buffer->RegisterStatusCB(onStatus, nullptr);
-  out = new AudioOutputI2SNoDAC();
+  out = new Output();
   mp3 = new AudioGeneratorMP3();
   mp3->begin(buffer, out);
   started = millis();

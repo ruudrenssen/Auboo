@@ -55,8 +55,8 @@ Fill in your Wi-Fi name and password and the address of your Auboo Web Player (f
 ## Build and flash
 
 ```sh
-pio run -e monster -t upload        # cheap line-out on the RX pin
-pio run -e monster-dac -t upload    # later, with an I2S DAC board
+pio run -e monster -t upload       # audio to the I2S DAC board (default)
+pio run -e monster-rx -t upload    # audio to the cheap line-out on the RX pin
 ```
 
 Host tests for the logic need only a C++ compiler: `make test`.
@@ -71,7 +71,7 @@ ffmpeg -i book.m4b -map 0:a:0 -vn -c:a libmp3lame -b:a 32k -t 900 spike32.mp3
 python3 -m http.server 8000
 ```
 
-Set `SPIKE_URL` in `include/secrets.h` to `http://<your Mac's IP>:8000/spike64.mp3`. Find your Mac's IP with `ipconfig getifaddr en0` (or System Settings → Wi-Fi → Details); `localhost` won't work, because to the Monster that means itself. Then wire up the line-out (below), then `pio run -e spike -t upload`.
+Set `SPIKE_URL` in `include/secrets.h` to `http://<your Mac's IP>:8000/spike64.mp3`. Find your Mac's IP with `ipconfig getifaddr en0` (or System Settings → Wi-Fi → Details); `localhost` won't work, because to the Monster that means itself. Then wire up the DAC (below) and run `pio run -e spike -t upload`. With the cheap RX line-out instead, use `pio run -e spike-rx -t upload`.
 
 Listen for 10 minutes. It passes when there are no dropouts, `net events` stays at 0, and the screen's `min` heap stays above 12000. If 64 kbit/s fails, try `spike32.mp3`, and set `STREAM_KBPS` in `include/config.h` to the rate that passed.
 
@@ -81,9 +81,35 @@ Listen for 10 minutes. It passes when there are no dropouts, `net events` stays 
 
 The full firmware uses about 33 KB of RAM for itself (CI build, 2026-12-19), leaving roughly 48 KB for Wi-Fi, buffers and the decoder.
 
-## Line-out wiring (cheap route)
+## DAC wiring (PCM5102A board)
 
-The ESP8266 has no audio output. The firmware sends 1-bit audio out of the RX pin (GPIO3), and a small filter turns it into a line-level signal:
+Take the 18650 out and unplug USB before soldering.
+
+| DAC pin | Monster |
+|---|---|
+| VIN | 3V3 |
+| GND | GND |
+| DIN | RX (GPIO3) |
+| LRCK (LCK) | GPIO2 |
+| BCK | GPIO15 |
+| SCK | GND |
+
+GPIO15 isn't on the Monster's pin row: it is the RGB LED's data line. Solder to the LED's data-in pad, or to the GPIO15 pad of the ESP-12 module. Check the point with a multimeter first. The firmware never drives the LED, but it may flicker while audio plays. Keep the wires short, BCK most of all.
+
+Set the four solder jumpers on the back of the board by bridging the middle pad to one side:
+
+| Jumper | Side | What it does |
+|---|---|---|
+| H1L (FLT) | L | normal filter |
+| H2L (DEMP) | L | de-emphasis off |
+| H3L (XSMT) | H | un-mute (left open or L, the DAC stays silent) |
+| H4L (FMT) | L | I2S format |
+
+Plug headphones or a speaker into the DAC's own jack. It's line level, so powered speakers or an amplifier sound best.
+
+## Line-out wiring (cheap route, `-rx` builds)
+
+Without a DAC, the `monster-rx` and `spike-rx` builds send 1-bit audio out of the RX pin (GPIO3), and a small filter turns it into a line-level signal:
 
 ```
 RX (GPIO3) ──[ 1 kΩ ]──┬──[ 10 µF + ]──┬── jack tip (left)
@@ -93,19 +119,9 @@ RX (GPIO3) ──[ 1 kΩ ]──┬──[ 10 µF + ]──┬── jack tip (l
 GND ───────────────────┴───────────────── jack sleeve
 ```
 
-The 10 µF capacitor's + side faces the ESP8266. Expect a little hiss: it's fine for speech. Don't play with USB plugged in: the USB-serial chip shares the RX pin and will add noise.
+The 10 µF capacitor's + side faces the ESP8266. Expect a little hiss: it's fine for speech.
 
-## Later: I2S DAC board (e.g. PCM5102A)
-
-| DAC pin | Monster pin |
-|---|---|
-| BCK | GPIO15 |
-| LRCK (LCK) | GPIO2 |
-| DIN | GPIO3 (RX) |
-| VIN / GND | 3V3 / GND |
-| SCK | GND |
-
-GPIO15 also drives the RGB LED, so the `monster-dac` build leaves the LED off (it may flicker).
+With either output, don't play with USB plugged in: the USB-serial chip shares the RX pin and will add noise.
 
 ## First run
 
